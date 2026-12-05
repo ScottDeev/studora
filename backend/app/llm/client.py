@@ -12,12 +12,15 @@ Message = dict[str, str]
 
 
 class LLMResponse(BaseModel):
-    """A model's reply, with what we need to track cost and speed."""
+    """A model's reply, with what we need to track cost, speed and truncation."""
 
     text: str
     model: str
     prompt_tokens: int | None
+    cached_prompt_tokens: int | None = None
     completion_tokens: int | None
+    reasoning_tokens: int | None = None      # included in completion_tokens, not added to it
+    finish_reason: str | None = None         # "stop" = finished, "length" = cut off by llm_max_tokens
     latency_seconds: float
     cost_usd: float | None
 
@@ -52,11 +55,17 @@ class LLMClient:
             **options
         )
         usage = getattr(response, "usage", None)
+        prompt_details = getattr(usage, "prompt_tokens_details", None)
+        completion_details = getattr(usage, "completion_tokens_details", None)
+        choice = response.choices[0]
         return LLMResponse(
-            text=response.choices[0].message.content or "",
+            text=choice.message.content or "",
             model=self.model,
             prompt_tokens=getattr(usage, "prompt_tokens", None),
+            cached_prompt_tokens=getattr(prompt_details, "cached_tokens", None),
             completion_tokens=getattr(usage, "completion_tokens", None),
+            reasoning_tokens=getattr(completion_details, "reasoning_tokens", None),
+            finish_reason=choice.finish_reason,
             latency_seconds=time.perf_counter() - started,
             cost_usd=response._hidden_params.get("response_cost"),
         )

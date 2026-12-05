@@ -3,7 +3,7 @@ import pytest
 
 from app.core.config import Settings
 from app.llm.client import LLMClient, api_key_for
-
+from types import SimpleNamespace
 
 @pytest.fixture(autouse=True)
 def isolate_from_environment(monkeypatch):
@@ -47,3 +47,38 @@ def test_complete_sends_the_settings_and_returns_the_reply(monkeypatch):
     assert calls[0]["temperature"] == 0.1
     assert calls[0]["api_key"] is None
     assert "reasoning_effort" not in calls[0]
+
+def fake_response(prompt_details=None, completion_details=None, finish_reason="stop"):
+    """A response shaped like LiteLLM's, built from the fields our client reads."""
+    return SimpleNamespace(
+        choices=[SimpleNamespace(message=SimpleNamespace(content="no"), finish_reason=finish_reason)],
+        usage=SimpleNamespace(
+            prompt_tokens=89, completion_tokens=31,
+            prompt_tokens_details=prompt_details, completion_tokens_details=completion_details,
+        ),
+        _hidden_params={"response_cost": 2.6e-05},
+    )
+
+
+def test_reads_reasoning_cached_tokens_and_truncation(monkeypatch):
+    response = fake_response(
+        prompt_details=SimpleNamespace(cached_tokens=64),
+        completion_details=SimpleNamespace(reasoning_tokens=21),
+        finish_reason="length",
+    )
+    monkeypatch.setattr(litellm, "completion", lambda **kwargs: response)
+
+    result = LLMClient(settings=make_settings()).complete([{"role": "user", "content": "Is 9.11 > 9.9?"}])
+
+    assert (result.completion_tokens, result.reasoning_tokens) == (31, 21)
+    assert result.cached_prompt_tokens == 64
+    assert result.finish_reason == "length"
+
+
+def test_missing_usage_details_become_none(monkeypatch):
+    monkeypatch.setattr(litellm, "completion", lambda **kwargs: fake_response())
+
+    result = LLMClient(settings=make_settings()).complete([{"role": "user", "content": "Hi"}])
+
+    assert result.reasoning_tokens is None
+    assert result.cached_prompt_tokens is None

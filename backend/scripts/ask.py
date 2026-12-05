@@ -32,5 +32,9 @@ if __name__ == "__main__":
     if answer.invalid_citations:
         print(f"  (removed invalid citations: {answer.invalid_citations})")
     if answer.llm:
-        print(f"  ({answer.llm.prompt_tokens} prompt + {answer.llm.completion_tokens} completion tokens,"
-              f" {answer.llm.latency_seconds:.2f}s, ${answer.llm.cost_usd or 0:.6f})")
+        llm = answer.llm
+        print(f"  ({llm.prompt_tokens} prompt [{llm.cached_prompt_tokens or 0} cached] + {llm.completion_tokens}"
+              f" completion [{llm.reasoning_tokens or 0} reasoning] tokens, {llm.latency_seconds:.2f}s,"
+              f" ${llm.cost_usd or 0:.6f}, finish: {llm.finish_reason})")
+        if llm.finish_reason == "length":
+            print("  (warning: the answer was cut off by llm_max_tokens)")
