@@ -25,3 +25,14 @@ Result: `results/20261205T141334Z_chunks-250.json`
   (0.88) and MRR is within noise.
 - **Decision:** keep 450. Same quality per context token with half the chunks. Revisit with
   small-to-big retrieval.
+
+## 2026-12-05 · Generation: first observations (gpt-oss-20b on Groq, reasoning low)
+
+- Reasoning tokens are included in completion_tokens (probe: 31 completion, 21 reasoning).
+- LiteLLM's cost estimate for this model varies for identical token counts ($0.000207 vs
+  $0.000439 for 2,381 + 94 tokens). Cost will be calculated as tokens x published price.
+- Abstaining used more reasoning than answering (17 vs 8 tokens), but at `low` reasoning is
+  under 1% of tokens; the prompt (about 2,400 tokens of context) is about 96%.
+- World Cup scored 0.503 against a three-document dev index (attention.pdf, p. 8), versus
+  0.44 against the eval's one-document index. The relevance floor depends on the collection;
+  the prompt layer caught it.
