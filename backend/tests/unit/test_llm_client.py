@@ -1,5 +1,6 @@
 from types import SimpleNamespace
 
+import time
 import litellm
 import pytest
 from pydantic import BaseModel
@@ -107,3 +108,34 @@ def test_overrides_and_response_format_are_sent(monkeypatch):
         "groq/openai/gpt-oss-120b", "medium", 0.0, 2000,
     )
     assert sent["response_format"] is Schema
+
+def test_rate_limit_is_retried_then_succeeds(monkeypatch):
+    attempts = []
+
+    def flaky(**kwargs):
+        attempts.append(kwargs)
+        if len(attempts) == 1:
+            raise litellm.RateLimitError(message="slow down", llm_provider="groq", model="m")
+        return fake_response()
+
+    monkeypatch.setattr(litellm, "completion", flaky)
+    monkeypatch.setattr(time, "sleep", lambda seconds: None)
+
+    result = LLMClient(settings=make_settings()).complete([{"role": "user", "content": "Hi"}])
+
+    assert len(attempts) == 2
+    assert result.text == "no"
+
+
+def test_other_errors_are_not_retried(monkeypatch):
+    attempts = []
+
+    def broken(**kwargs):
+        attempts.append(kwargs)
+        raise ValueError("payment required")
+
+    monkeypatch.setattr(litellm, "completion", broken)
+
+    with pytest.raises(ValueError):
+        LLMClient(settings=make_settings()).complete([{"role": "user", "content": "Hi"}])
+    assert len(attempts) == 1

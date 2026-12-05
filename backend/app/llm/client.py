@@ -1,11 +1,16 @@
 """Call chat models through LiteLLM, so the provider is a setting, not code."""
+import logging
 import time
 
 import litellm
 from pydantic import BaseModel
 
 from app.core.config import Settings, get_settings
+logger = logging.getLogger(__name__)
 
+RETRYABLE_ERRORS = (litellm.RateLimitError, litellm.APIConnectionError, litellm.Timeout)
+MAX_ATTEMPTS = 5
+FIRST_BACKOFF_SECONDS = 5.0     # then 10, 20, 40: about 75 s in total, longer than a one-minute rate-limit window
 PROVIDER_KEYS = {"huggingface": "hf_token", "groq": "groq_api_key"}  # model prefix -> Settings field holding its API key
 
 Message = dict[str, str]
@@ -57,16 +62,26 @@ class LLMClient:
             options["reasoning_effort"] = self.reasoning_effort
         if response_format is not None:
             options["response_format"] = response_format
-        started = time.perf_counter()
-        response = litellm.completion(
-            model=self.model,
-            messages=messages,
-            temperature=self.temperature,
-            max_tokens=self.max_tokens,
-            timeout=self.settings.llm_timeout_seconds,
-            api_key=api_key_for(self.model, self.settings),
-            **options,
-        )
+        for attempt in range(1, MAX_ATTEMPTS + 1):
+            started = time.perf_counter()
+            try:
+                response = litellm.completion(
+                    model=self.model,
+                    messages=messages,
+                    temperature=self.temperature,
+                    max_tokens=self.max_tokens,
+                    timeout=self.settings.llm_timeout_seconds,
+                    api_key=api_key_for(self.model, self.settings),
+                    **options,
+                )
+                break
+            except RETRYABLE_ERRORS as error:
+                if attempt == MAX_ATTEMPTS:
+                    raise
+                wait = FIRST_BACKOFF_SECONDS * 2 ** (attempt - 1)
+                logger.warning("%s: %s, retry %d of %d in %.0fs", self.model, type(error).__name__,
+                               attempt, MAX_ATTEMPTS - 1, wait)
+                time.sleep(wait)
         usage = getattr(response, "usage", None)
         prompt_details = getattr(usage, "prompt_tokens_details", None)
         completion_details = getattr(usage, "completion_tokens_details", None)
