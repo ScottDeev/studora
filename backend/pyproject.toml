@@ -5,6 +5,7 @@ requires-python = ">=3.12"
 dependencies = [
     "pydantic>=2.14.4",
     "pymupdf>=2.2",
+    "tokenizers>=0.23.3",
 ]
 
 [dependency-groups]
