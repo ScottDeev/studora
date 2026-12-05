@@ -38,3 +38,12 @@ Result: `results/20261205T141334Z_chunks-250.json`
 - World Cup scored 0.503 against a three-document dev index (attention.pdf, p. 8), versus
   0.44 against the eval's one-document index. The relevance floor depends on the collection;
   the prompt layer caught it.
+
+## 2026-12-05 · Faithfulness judge validation (gpt-oss-120b, reasoning medium, temperature 0)
+
+- Real answer (powerhouse): 2/2 sentences supported, confirmed by hand against p. 11.
+- Planted answer: 3 sentences, verdicts ✓ ✗ ✗ as expected. It rejected a claim that is in the
+  chapter but not in the retrieved sources (SER calcium storage), and a claim that is true
+  biology but absent from the chapter (maternal inheritance of mitochondrial DNA).
+- 4/4 agreement with known verdicts. Small sample; a calibration set will run with every
+  generation eval.
