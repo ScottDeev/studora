@@ -35,24 +35,37 @@ def api_key_for(model: str, settings: Settings) -> str | None:
 class LLMClient:
     """Sends chat messages to the configured model and reports tokens, latency and cost."""
 
-    def __init__(self, model: str | None = None, settings: Settings | None = None):
+    def __init__(
+        self,
+        model: str | None = None,
+        settings: Settings | None = None,
+        *,
+        reasoning_effort: str | None = None,
+        temperature: float | None = None,
+        max_tokens: int | None = None,
+    ):
         self.settings = settings or get_settings()
         self.model = model or self.settings.llm_model
+        self.reasoning_effort = reasoning_effort or self.settings.llm_reasoning_effort
+        self.temperature = self.settings.llm_temperature if temperature is None else temperature
+        self.max_tokens = max_tokens or self.settings.llm_max_tokens
 
-    def complete(self, messages: list[Message]) -> LLMResponse:
-        """Get one full reply (streaming comes with the API's SSE endpoint)."""
+    def complete(self, messages: list[Message], response_format: type[BaseModel] | None = None) -> LLMResponse:
+        """Get one full reply; with response_format, the provider constrains it to that schema's JSON."""
         options = {}
-        if self.settings.llm_reasoning_effort:
-            options["reasoning_effort"] = self.settings.llm_reasoning_effort
+        if self.reasoning_effort:
+            options["reasoning_effort"] = self.reasoning_effort
+        if response_format is not None:
+            options["response_format"] = response_format
         started = time.perf_counter()
         response = litellm.completion(
             model=self.model,
             messages=messages,
-            temperature=self.settings.llm_temperature,
-            max_tokens=self.settings.llm_max_tokens,
+            temperature=self.temperature,
+            max_tokens=self.max_tokens,
             timeout=self.settings.llm_timeout_seconds,
             api_key=api_key_for(self.model, self.settings),
-            **options
+            **options,
         )
         usage = getattr(response, "usage", None)
         prompt_details = getattr(usage, "prompt_tokens_details", None)

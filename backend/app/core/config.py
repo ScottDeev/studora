@@ -25,6 +25,9 @@ class Settings(BaseSettings):
     llm_reasoning_effort: str | None = None   # "low", "medium" or "high" for reasoning models; None for others
     llm_input_price_per_million: float | None = None    # USD per million prompt tokens, from the provider's pricing page
     llm_output_price_per_million: float | None = None   # USD per million completion tokens (reasoning included)
+    judge_model: str = "groq/openai/gpt-oss-120b"   # a different, larger model than the one being judged
+    judge_reasoning_effort: str | None = "medium"
+    judge_max_tokens: int = 2000                    # reasoning plus one verdict per sentence
     hf_token: SecretStr | None = None
     groq_api_key: SecretStr | None = None
 

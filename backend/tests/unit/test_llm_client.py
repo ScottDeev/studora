@@ -1,9 +1,11 @@
+from types import SimpleNamespace
+
 import litellm
 import pytest
+from pydantic import BaseModel
 
 from app.core.config import Settings
 from app.llm.client import LLMClient, api_key_for
-from types import SimpleNamespace
 
 @pytest.fixture(autouse=True)
 def isolate_from_environment(monkeypatch):
@@ -82,3 +84,26 @@ def test_missing_usage_details_become_none(monkeypatch):
 
     assert result.reasoning_tokens is None
     assert result.cached_prompt_tokens is None
+
+def test_overrides_and_response_format_are_sent(monkeypatch):
+    class Schema(BaseModel):
+        ok: bool
+
+    calls = []
+
+    def capture(**kwargs):
+        calls.append(kwargs)
+        return fake_response()
+
+    monkeypatch.setattr(litellm, "completion", capture)
+    client = LLMClient(
+        model="groq/openai/gpt-oss-120b", settings=make_settings(llm_reasoning_effort="low"),
+        reasoning_effort="medium", temperature=0.0, max_tokens=2000,
+    )
+    client.complete([{"role": "user", "content": "Judge this"}], response_format=Schema)
+
+    sent = calls[0]
+    assert (sent["model"], sent["reasoning_effort"], sent["temperature"], sent["max_tokens"]) == (
+        "groq/openai/gpt-oss-120b", "medium", 0.0, 2000,
+    )
+    assert sent["response_format"] is Schema

@@ -6,11 +6,15 @@ from app.rag.answering import answer_question
 from app.rag.embeddings import Embedder
 from app.rag.vector_store import VectorStore
 from scripts.ingest_document import DEV_OWNER
+from app.evaluation.judge import judge_client, judge_faithfulness
+
+
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("question")
     parser.add_argument("--owner", default=DEV_OWNER, help="whose documents to search")
+    parser.add_argument("--judge", action="store_true", help="also check faithfulness with the judge model")
     args = parser.parse_args()
 
     embedder = Embedder()
@@ -38,3 +42,10 @@ if __name__ == "__main__":
               f" ${llm.cost_usd or 0:.6f}, finish: {llm.finish_reason})")
         if llm.finish_reason == "length":
             print("  (warning: the answer was cut off by llm_max_tokens)")
+    if args.judge and not answer.abstained:
+        result = judge_faithfulness(answer.text, answer.sources, judge_client())
+        precision = "n/a" if result.citation_precision is None else f"{result.citation_precision:.2f}"
+        print(f"\n  faithfulness {result.faithfulness:.2f} · citation precision {precision}")
+        for sentence, verdict in zip(result.sentences, result.verdicts):
+            mark = "✓" if verdict.supported else "✗"
+            print(f"  {mark} {sentence[:70]}…\n      {verdict.reason}")
