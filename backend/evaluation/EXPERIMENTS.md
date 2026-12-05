@@ -29,8 +29,10 @@ Result: `results/20261205T141334Z_chunks-250.json`
 ## 2026-12-05 · Generation: first observations (gpt-oss-20b on Groq, reasoning low)
 
 - Reasoning tokens are included in completion_tokens (probe: 31 completion, 21 reasoning).
-- LiteLLM's cost estimate for this model varies for identical token counts ($0.000207 vs
-  $0.000439 for 2,381 + 94 tokens). Cost will be calculated as tokens x published price.
+- LiteLLM's cost estimate depends on a price table it downloads at import, with a bundled,
+  older fallback: one call was priced at $0.075/$0.30 per M ($0.000207), the rest at Groq's
+  current $0.17/$0.36 ($0.000439 for the same 2,381 + 94 tokens). Cost is now calculated from
+  tokens x the published prices in settings, which needs no network and is reproducible.
 - Abstaining used more reasoning than answering (17 vs 8 tokens), but at `low` reasoning is
   under 1% of tokens; the prompt (about 2,400 tokens of context) is about 96%.
 - World Cup scored 0.503 against a three-document dev index (attention.pdf, p. 8), versus
