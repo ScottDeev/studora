@@ -6,7 +6,6 @@ from pydantic import BaseModel
 
 from app.core.config import Settings, get_settings
 
-NUM_RETRIES = 2                             # LiteLLM retries rate limits and dropped connections
 PROVIDER_KEYS = {"huggingface": "hf_token", "groq": "groq_api_key"}  # model prefix -> Settings field holding its API key
 
 Message = dict[str, str]
@@ -49,7 +48,6 @@ class LLMClient:
             temperature=self.settings.llm_temperature,
             max_tokens=self.settings.llm_max_tokens,
             timeout=self.settings.llm_timeout_seconds,
-            num_retries=NUM_RETRIES,
             api_key=api_key_for(self.model, self.settings),
             **options
         )

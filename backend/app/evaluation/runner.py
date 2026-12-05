@@ -1,5 +1,4 @@
 """Score every question in a dataset against a retriever, and summarise the results."""
-from collections.abc import Callable
 from statistics import mean
 
 from pydantic import BaseModel, computed_field
@@ -8,11 +7,10 @@ from app.evaluation.dataset import EvalQuestion
 from app.evaluation.evidence import matched_snippets
 from app.evaluation.metrics import RetrievalScores, score_question
 from app.rag.chunking import Chunk
-from app.rag.vector_store import SearchResult
+from app.rag.vector_store import Retriever, SearchResult
 
 KS = (1, 3, 5, 10)
 
-Retriever = Callable[[str, int], list[SearchResult]]
 
 
 class QuestionResult(BaseModel):

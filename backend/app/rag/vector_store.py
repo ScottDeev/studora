@@ -1,4 +1,5 @@
 """Store and search chunk embeddings in ChromaDB, always scoped to one owner."""
+from collections.abc import Callable
 from pathlib import Path
 
 import chromadb
@@ -29,6 +30,7 @@ class SearchResult(BaseModel):
     page_end: int
     chunk_index: int
 
+Retriever = Callable[[str, int], list[SearchResult]]   # (question, k) -> ranked results, already owner-scoped
 
 class VectorStore:
     """A ChromaDB collection holding every user's chunks, searched with an owner filter."""

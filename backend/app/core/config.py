@@ -17,6 +17,7 @@ class Settings(BaseSettings):
     chroma_path: Path = BACKEND_DIR / "chroma_db"
     chroma_collection: str = "studora_documents"
     retrieval_top_k: int = 5
+    min_relevance_score: float = 0.5   # below this top score, abstain without calling the LLM (see EXPERIMENTS.md)
     llm_model: str = "ollama_chat/llama3.2:1b"
     llm_temperature: float = 0.1
     llm_max_tokens: int = 700
