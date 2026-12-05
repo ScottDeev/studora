@@ -47,3 +47,25 @@ Result: `results/20261205T141334Z_chunks-250.json`
   biology but absent from the chapter (maternal inheritance of mitochondrial DNA).
 - 4/4 agreement with known verdicts. Small sample; a calibration set will run with every
   generation eval.
+
+## 2026-12-05 · Generation baseline (gpt-oss-20b low, judge gpt-oss-120b medium)
+
+Results: `results/20261205T211040Z_generation-baseline.json` (v1, commit 50adadd) and
+`results/20261205T214311Z_generation-baseline-v2.json` (v2, commit 602b118, with the fixes below)
+
+- Abstention (both runs): 3/3 correct, 0 missed; meiosis and apoptosis caught by the prompt,
+  World Cup by the score floor. 1 false abstention (q13), caused by retrieval: the evidence chunk
+  was never retrieved, so the generator correctly said it was not in the sources.
+- v1 found a bug: gpt-oss sometimes cites with wide brackets (【1】), which were neither resolved
+  nor checked. Fixed by normalising brackets before resolving citations. Coverage 0.49 to 0.65 in v2
+  (partly the fix, partly different answers). Judge retry with a correction: judge errors 1 to 0.
+- Faithfulness 0.95 (v1) vs 0.87 (v2) with no change that affects claims. Sources: the generator
+  wrote different answers (q09, q11 added unsupported detail), and the judge reversed its verdict
+  on a near-identical borderline inference (q08: "not in prokaryotes"). **Run-to-run variance is
+  about 0.08; single-run differences under about 0.1 are treated as noise.**
+- Main finding: when retrieval delivers partial evidence (synthesis), the generator fills gaps from
+  its own knowledge (q14: bacterial origin, circular chromosome) instead of saying the sources are
+  incomplete. Synthesis faithfulness 0.69 to 0.75, the lowest category.
+- Calibration 12/12 in both runs. The planted errors are clear-cut; borderline inferences are not
+  covered yet.
+- Cost about $0.0115 per 27-question run (about $0.0004 per question); context is 96% of tokens.
