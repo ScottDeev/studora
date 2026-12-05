@@ -8,8 +8,11 @@ from pydantic import BaseModel, Field
 from tokenizers import Tokenizer
 
 from app.rag.extraction import Page, extract_pages
+from app.core.config import get_settings
 
-EMBEDDING_MODEL = "BAAI/bge-small-en-v1.5"
+settings = get_settings()
+
+EMBEDDING_MODEL = settings.embedding_model
 CHUNK_SIZE = 450        # tokens; bge-small reads at most 512, including 2 special tokens
 CHUNK_OVERLAP = 75      # tokens of trailing sentences repeated at the start of the next chunk
 SENTENCE_END = re.compile(r"(?<=[.!?])\s+")
@@ -36,7 +39,7 @@ class Chunk(BaseModel):
     token_count: int
 
 
-def bge_token_counter() -> TokenCounter:
+def embedding_token_counter() -> TokenCounter:
     """Return a function that counts tokens exactly as the embedding model will, without special tokens."""
     tokenizer = Tokenizer.from_pretrained(EMBEDDING_MODEL)
     return lambda text: len(tokenizer.encode(text, add_special_tokens=False).ids)
@@ -132,7 +135,7 @@ def chunk_pages(
 
 
 if __name__ == "__main__":
-    chunks = chunk_pages(extract_pages(Path(sys.argv[1])), bge_token_counter())
+    chunks = chunk_pages(extract_pages(Path(sys.argv[1])), embedding_token_counter())
     sizes = [chunk.token_count for chunk in chunks]
     print(f"{len(chunks)} chunks · tokens per chunk: min {min(sizes)}, max {max(sizes)}, average {sum(sizes) / len(sizes):.0f}")
     print(f"\n--- chunk 0 (pages {chunks[0].page_start}-{chunks[0].page_end}) ---\n{chunks[0].text}")

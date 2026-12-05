@@ -4,7 +4,9 @@ version = "0.1.0"
 requires-python = ">=3.12"
 dependencies = [
     "pydantic>=2.14.4",
+    "pydantic-settings>=2.16.4",
     "pymupdf>=2.2",
+    "sentence-transformers>=6.3.0",
     "tokenizers>=0.23.3",
 ]
 
@@ -16,3 +18,4 @@ dev = [
 pythonpath = ["."]
 testpaths = ["tests"]
 filterwarnings = ["ignore:builtin type .* has no __module__ attribute:DeprecationWarning"]
+markers = ["integration: tests that load real models or services (slower)"]
