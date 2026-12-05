@@ -16,6 +16,7 @@ class Settings(BaseSettings):
     embedding_query_instruction: str = "Represent this sentence for searching relevant passages: "
     chroma_path: Path = BACKEND_DIR / "chroma_db"
     chroma_collection: str = "studora_documents"
+    retrieval_top_k: int = 5
 
 
 @lru_cache

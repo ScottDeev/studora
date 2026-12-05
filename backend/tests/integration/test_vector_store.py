@@ -1,0 +1,62 @@
+import pytest
+
+from app.rag.chunking import Chunk
+from app.rag.vector_store import DocumentInfo, VectorStore
+
+pytestmark = pytest.mark.integration
+
+FAKE_MODEL = "fake-model"
+
+
+def make_chunks(*texts: str) -> list[Chunk]:
+    return [
+        Chunk(text=text, chunk_index=index, page_start=1, page_end=1, token_count=1)
+        for index, text in enumerate(texts)
+    ]
+
+
+def doc(owner: str, course: str, document: str) -> DocumentInfo:
+    return DocumentInfo(owner_id=owner, course_id=course, document_id=document, document_name=f"{document}.pdf")
+
+
+@pytest.fixture
+def store(tmp_path):
+    return VectorStore(path=tmp_path, collection_name="test")
+
+
+def test_search_returns_most_similar_chunk_first(store):
+    store.replace_document(
+        doc("alice", "bio", "cells"), make_chunks("about x", "about y"), [[1, 0, 0], [0, 1, 0]], FAKE_MODEL
+    )
+
+    results = store.search([1, 0, 0], owner_id="alice", k=2)
+
+    assert [result.text for result in results] == ["about x", "about y"]
+    assert results[0].score == pytest.approx(1.0)
+
+
+def test_search_never_returns_another_owners_chunks(store):
+    store.replace_document(doc("alice", "bio", "a-doc"), make_chunks("alice text"), [[0, 1, 0]], FAKE_MODEL)
+    store.replace_document(doc("bob", "bio", "b-doc"), make_chunks("bob text"), [[1, 0, 0]], FAKE_MODEL)
+
+    results = store.search([1, 0, 0], owner_id="alice", k=5)
+
+    assert [result.text for result in results] == ["alice text"]
+
+
+def test_search_can_be_limited_to_one_course(store):
+    store.replace_document(doc("alice", "bio", "bio-doc"), make_chunks("bio text"), [[1, 0, 0]], FAKE_MODEL)
+    store.replace_document(doc("alice", "chem", "chem-doc"), make_chunks("chem text"), [[1, 0, 0]], FAKE_MODEL)
+
+    results = store.search([1, 0, 0], owner_id="alice", course_id="chem", k=5)
+
+    assert [result.text for result in results] == ["chem text"]
+
+
+def test_reingesting_replaces_chunks_instead_of_duplicating(store):
+    info = doc("alice", "bio", "cells")
+    store.replace_document(info, make_chunks("one", "two", "three"), [[1, 0, 0], [0, 1, 0], [0, 0, 1]], FAKE_MODEL)
+
+    store.replace_document(info, make_chunks("one", "two"), [[1, 0, 0], [0, 1, 0]], FAKE_MODEL)
+
+    assert store.count("cells") == 2
