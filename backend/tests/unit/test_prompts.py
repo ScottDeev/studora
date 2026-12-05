@@ -1,0 +1,31 @@
+from app.rag.prompts import NOT_FOUND, SYSTEM_PROMPT, build_messages, format_sources, page_label
+from app.rag.vector_store import SearchResult
+
+
+def make_result(text: str, page_start: int, page_end: int, index: int = 0) -> SearchResult:
+    return SearchResult(
+        text=text, score=0.8, document_id="bio", document_name="bio.pdf",
+        page_start=page_start, page_end=page_end, chunk_index=index,
+    )
+
+
+def test_page_label_for_one_page_and_a_range():
+    assert page_label(make_result("x", 4, 4)) == "p. 4"
+    assert page_label(make_result("x", 4, 5)) == "pp. 4-5"
+
+
+def test_sources_are_numbered_in_rank_order_with_document_and_pages():
+    sources = format_sources([make_result("Mitochondria make ATP.", 11, 11), make_result("Cells are small.", 5, 6)])
+    assert sources == "[1] bio.pdf, p. 11\nMitochondria make ATP.\n\n[2] bio.pdf, pp. 5-6\nCells are small."
+
+
+def test_messages_put_rules_in_system_and_question_after_sources():
+    system, user = build_messages("What makes ATP?", [make_result("Mitochondria make ATP.", 11, 11)])
+    assert system == {"role": "system", "content": SYSTEM_PROMPT}
+    assert user["role"] == "user"
+    assert user["content"].index("</sources>") < user["content"].index("Question: What makes ATP?")
+    assert user["content"].endswith("Question: What makes ATP?")
+
+
+def test_system_prompt_states_the_exact_abstention_sentence():
+    assert NOT_FOUND in SYSTEM_PROMPT
