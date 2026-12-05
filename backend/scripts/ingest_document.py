@@ -24,5 +24,6 @@ if __name__ == "__main__":
         owner_id=args.owner, course_id=args.course, document_id=args.pdf.stem, document_name=args.pdf.name
     )
     store = VectorStore()
-    count = ingest_document(args.pdf, info, Embedder(), store, embedding_token_counter())
-    print(f"Stored {count} chunks · the index now holds {store.count(info.document_id)} for this document")
+    report = ingest_document(args.pdf, info, Embedder(), store, embedding_token_counter())
+    print(report.model_dump_json(indent=2))
+    print(f"The index now holds {store.count(info.document_id)} chunks for this document")
