@@ -1,9 +1,6 @@
 """Run the retrieval evaluation: build a fresh index for one configuration, score every question, save the results."""
 import argparse
-import subprocess
-import tempfile
 from collections import Counter
-from datetime import datetime, timezone
 from pathlib import Path
 
 from pydantic import BaseModel
@@ -13,13 +10,10 @@ from app.evaluation.dataset import load_dataset
 from app.evaluation.evidence import check_evidence
 from app.evaluation.metrics import RetrievalScores
 from app.evaluation.runner import KS, QuestionResult, ScoreGap, evaluate_question, score_gap, summarize
-from app.rag.chunking import CHUNK_OVERLAP, CHUNK_SIZE, chunk_pages, embedding_token_counter
-from app.rag.embeddings import Embedder
-from app.rag.extraction import extract_pages
-from app.rag.vector_store import DocumentInfo, VectorStore
+from app.rag.chunking import CHUNK_OVERLAP, CHUNK_SIZE
+from app.evaluation.index import eval_index
+from app.evaluation.results import git_commit, save_run, utc_now
 
-RESULTS_DIR = Path(__file__).resolve().parents[1] / "evaluation" / "results"
-EVAL_OWNER = "eval"
 REPORT_K = 5
 
 
@@ -47,65 +41,30 @@ class EvalRun(BaseModel):
     questions: list[QuestionResult]
 
 
-def git_commit() -> str:
-    """The current commit, marked -dirty if tracked files have uncommitted changes."""
-    try:
-        commit = subprocess.run(
-            ["git", "rev-parse", "--short", "HEAD"], capture_output=True, text=True, check=True
-        ).stdout.strip()
-        changes = subprocess.run(
-            ["git", "status", "--porcelain", "--untracked-files=no"], capture_output=True, text=True, check=True
-        ).stdout.strip()
-    except (OSError, subprocess.CalledProcessError):
-        return "unknown"
-    return f"{commit}-dirty" if changes else commit
-
 
 def run_eval(dataset_path: Path, pdf_path: Path, label: str, chunk_size: int, chunk_overlap: int) -> EvalRun:
     """Index the PDF with this configuration in a throwaway store and score every question."""
     questions = load_dataset(dataset_path)
-    others = sorted({question.document for question in questions} - {pdf_path.name})
-    if others:
-        raise SystemExit(f"The dataset names documents other than {pdf_path.name}: {others}")
-
-    pages = extract_pages(pdf_path)
-    chunks = chunk_pages(pages, embedding_token_counter(), chunk_size=chunk_size, overlap=chunk_overlap)
-    problems = check_evidence(questions, pages, chunks)
-    if problems:
-        raise SystemExit("The dataset doesn't fit this configuration:\n" + "\n".join(problems))
-
-    embedder = Embedder()
-    info = DocumentInfo(
-        owner_id=EVAL_OWNER, course_id=EVAL_OWNER, document_id=pdf_path.stem, document_name=pdf_path.name
-    )
-    with tempfile.TemporaryDirectory() as index_dir:
-        store = VectorStore(path=Path(index_dir), collection_name="eval")
-        vectors = embedder.embed_documents([chunk.text for chunk in chunks])
-        store.replace_document(info, chunks, vectors, embedder.model_name)
-
-        def retrieve(question: str, k: int):
-            return store.search(embedder.embed_query(question), owner_id=EVAL_OWNER, k=k)
-
-        results = [evaluate_question(question, retrieve, chunks) for question in questions]
+    with eval_index(questions, pdf_path, chunk_size, chunk_overlap) as index:
+        results = [evaluate_question(question, index.retrieve, index.chunks) for question in questions]
 
     return EvalRun(
         label=label,
-        created_at=datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        created_at=utc_now(),
         git_commit=git_commit(),
         config=RunConfig(
             dataset=dataset_path.name,
             document=pdf_path.name,
-            embedding_model=embedder.model_name,
+            embedding_model=index.embedding_model,
             chunk_size=chunk_size,
             chunk_overlap=chunk_overlap,
             ks=list(KS),
         ),
-        chunk_count=len(chunks),
+        chunk_count=len(index.chunks),
         summary=summarize(results),
         score_gap=score_gap(results),
         questions=results,
     )
-
 
 def print_report(run: EvalRun) -> None:
     """Print the headline numbers, the per-category table, misses and abstention signals."""
@@ -151,8 +110,5 @@ if __name__ == "__main__":
     run = run_eval(args.dataset, args.pdf, args.label, args.chunk_size, args.chunk_overlap)
     print_report(run)
 
-    RESULTS_DIR.mkdir(parents=True, exist_ok=True)
-    stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
-    path = RESULTS_DIR / f"{stamp}_{args.label}.json"
-    path.write_text(run.model_dump_json(indent=2), encoding="utf-8")
-    print(f"\nSaved {path.relative_to(RESULTS_DIR.parents[1])}")
+    path = save_run(run, args.label)
+    print(f"\nSaved {path.name}")
