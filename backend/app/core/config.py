@@ -3,7 +3,7 @@ from functools import lru_cache
 from pathlib import Path
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
-
+from pydantic import SecretStr
 BACKEND_DIR = Path(__file__).resolve().parents[2]
 
 
@@ -17,6 +17,13 @@ class Settings(BaseSettings):
     chroma_path: Path = BACKEND_DIR / "chroma_db"
     chroma_collection: str = "studora_documents"
     retrieval_top_k: int = 5
+    llm_model: str = "ollama_chat/llama3.2:1b"
+    llm_temperature: float = 0.1
+    llm_max_tokens: int = 700
+    llm_timeout_seconds: float = 60.0
+    llm_reasoning_effort: str | None = None   # "low", "medium" or "high" for reasoning models; None for others
+    hf_token: SecretStr | None = None
+    groq_api_key: SecretStr | None = None
 
 
 @lru_cache
