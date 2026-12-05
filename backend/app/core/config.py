@@ -23,6 +23,8 @@ class Settings(BaseSettings):
     llm_max_tokens: int = 700
     llm_timeout_seconds: float = 60.0
     llm_reasoning_effort: str | None = None   # "low", "medium" or "high" for reasoning models; None for others
+    llm_input_price_per_million: float | None = None    # USD per million prompt tokens, from the provider's pricing page
+    llm_output_price_per_million: float | None = None   # USD per million completion tokens (reasoning included)
     hf_token: SecretStr | None = None
     groq_api_key: SecretStr | None = None
 
