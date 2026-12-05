@@ -39,3 +39,16 @@ Measured on 4 layouts with `scripts/inspect_layout.py`:
 - Words split across lines in LaTeX keep their hyphen (`transduc-tion`).
 - Sparse slide decks could be misread as scanned.
 - Mathematical notation is flattened (subscripts are lost).
+
+## Monitoring (added 2026-12-05)
+
+Each ingested document gets an extraction report (pages, low-text pages, characters kept and removed,
+longest removed block) with warnings, so unusual results are flagged automatically.
+
+- **Removed-share warning rejected:** a 15% "share of text removed" threshold fired on the CS231n slides
+  (17%), but inspection showed only the footer and date/slide-number blocks were removed. Slides have
+  ~260 characters per page, so a normal footer is a large share. The share depends on text density, not
+  on whether body text was removed.
+- **Adopted:** warn when any removed block is longer than 150 characters. Headers and footers measured
+  22–45 characters; body paragraphs are hundreds.
+- **Accepted gap:** short body text repeated at the page edge on ≥30% of pages would not be flagged.

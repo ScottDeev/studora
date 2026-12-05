@@ -3,7 +3,7 @@ from pathlib import Path
 import pymupdf
 import pytest
 
-from app.rag.extraction import ExtractionError, Page, extract_pages, is_scanned
+from app.rag.extraction import ExtractionError, ExtractionReport, Page, extract_document, extract_pages, is_scanned
 
 LONG_TEXT = "Mitochondria produce most of the cell's ATP through cellular respiration."
 OTHER_TEXT = "Ribosomes are the cellular structures that carry out protein synthesis."
@@ -113,3 +113,59 @@ def test_short_documents_keep_their_edge_text(tmp_path):
     extracted = extract_pages(pdf)
 
     assert "Access for free at openstax.org" in extracted[0].text
+
+def test_report_counts_removed_headers_and_footers(tmp_path):
+    pages = [
+        [(30, f"Cell Structure {number}"), (300, LONG_TEXT), (820, "Access for free at openstax.org")]
+        for number in range(1, 5)
+    ]
+    pdf = make_layout_pdf(tmp_path / "doc.pdf", pages)
+
+    report = extract_document(pdf).report
+
+    assert report.removed_blocks == 8
+    assert report.characters == 4 * len(LONG_TEXT)
+    assert report.longest_removed_block == len("Access for free at openstax.org")
+    assert report.warnings == []
+
+
+def test_clean_document_has_no_warnings(tmp_path):
+    pdf = make_pdf(tmp_path / "doc.pdf", [LONG_TEXT, OTHER_TEXT])
+
+    report = extract_document(pdf).report
+
+    assert report.removed_blocks == 0
+    assert report.warnings == []
+
+
+def test_report_warns_about_pages_without_text(tmp_path):
+    pdf = make_pdf(tmp_path / "doc.pdf", [LONG_TEXT, LONG_TEXT, LONG_TEXT, ""])
+
+    report = extract_document(pdf).report
+
+    assert report.low_text_pages == 1
+    assert any("little or no text" in warning for warning in report.warnings)
+
+def make_report(**overrides) -> ExtractionReport:
+    """A normal-looking report, with any field overridden for the case under test."""
+    values = {
+        "page_count": 10,
+        "low_text_pages": 0,
+        "characters": 5000,
+        "removed_blocks": 20,
+        "removed_characters": 600,
+        "longest_removed_block": 40,
+    }
+    return ExtractionReport(**(values | overrides))
+
+
+def test_short_removed_blocks_do_not_warn_even_when_they_are_a_large_share():
+    report = make_report(characters=1000, removed_characters=600)   # ~37% removed, like a sparse slide deck
+
+    assert report.warnings == []
+
+
+def test_long_removed_block_triggers_a_warning():
+    report = make_report(longest_removed_block=400)
+
+    assert any("long enough to be body text" in warning for warning in report.warnings)

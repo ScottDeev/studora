@@ -5,7 +5,7 @@ from collections import Counter
 from pathlib import Path
 
 import pymupdf
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, computed_field
 
 from app.rag.cleaning import clean_block
 
@@ -15,6 +15,8 @@ EDGE_ZONE = 0.08            # top and bottom share of the page where running hea
 MIN_REPEAT_RATIO = 0.3      # an edge text on at least this share of pages is a header or footer...
 MIN_REPEAT_PAGES = 3        # ...and on at least this many pages, which protects short documents
 TEXT_BLOCK = 0              # PyMuPDF block_type for text (1 means image)
+LONG_REMOVED_BLOCK = 150        # characters; headers and footers are short labels, body paragraphs are not
+LOW_TEXT_PAGE_WARNING = 0.2     # warn when more than this share of pages have little or no text
 DIGITS = re.compile(r"\d+")
 
 
@@ -30,6 +32,48 @@ class TextBlock(BaseModel):
 
     text: str
     at_edge: bool
+
+
+class ExtractionReport(BaseModel):
+    """What extraction did to one document, so unusual results can be spotted and reviewed."""
+
+    page_count: int
+    low_text_pages: int
+    characters: int
+    removed_blocks: int
+    removed_characters: int
+    longest_removed_block: int
+
+    @computed_field
+    @property
+    def removed_share(self) -> float:
+        """Share of all extracted text that was removed as running headers and footers."""
+        total = self.characters + self.removed_characters
+        return self.removed_characters / total if total else 0.0
+
+    @computed_field
+    @property
+    def warnings(self) -> list[str]:
+        """Plain-language warnings for anything that suggests extraction went wrong."""
+        warnings = []
+        if self.longest_removed_block > LONG_REMOVED_BLOCK:
+            warnings.append(
+                f"a {self.longest_removed_block}-character block was removed as a running header or footer; "
+                "that is long enough to be body text, so check it"
+            )
+        if self.page_count and self.low_text_pages / self.page_count > LOW_TEXT_PAGE_WARNING:
+            warnings.append(
+                f"{self.low_text_pages} of {self.page_count} pages have little or no text "
+                "(figures, slides or scanned pages); their content cannot be searched"
+            )
+        return warnings
+
+
+class ExtractedDocument(BaseModel):
+    """A document's pages together with the report on how they were extracted."""
+
+    pages: list[Page]
+    report: ExtractionReport
 
 
 class ExtractionError(Exception):
@@ -71,15 +115,17 @@ def find_running_edges(pages_blocks: list[list[TextBlock]]) -> set[str]:
     min_pages = max(MIN_REPEAT_PAGES, MIN_REPEAT_RATIO * len(pages_blocks))
     return {signature for signature, pages in counts.items() if pages >= min_pages}
 
+def is_running_edge(block: TextBlock, running_edges: set[str]) -> bool:
+    """True when a block is a running header or footer that should be removed."""
+    return block.at_edge and edge_signature(block.text) in running_edges
+
 
 def page_text(blocks: list[TextBlock], running_edges: set[str]) -> str:
     """Join a page's paragraphs, leaving out its running headers and footers."""
-    kept = [block.text for block in blocks if not (block.at_edge and edge_signature(block.text) in running_edges)]
-    return "\n\n".join(kept)
+    return "\n\n".join(block.text for block in blocks if not is_running_edge(block, running_edges))
 
-
-def extract_pages(path: Path) -> list[Page]:
-    """Read every page of a PDF. Raise ExtractionError if the PDF is unusable for RAG."""
+def extract_document(path: Path) -> ExtractedDocument:
+    """Read every page of a PDF and report on the extraction. Raise ExtractionError if it's unusable for RAG."""
     try:
         doc = pymupdf.open(path)
     except pymupdf.FileDataError as error:
@@ -97,7 +143,22 @@ def extract_pages(path: Path) -> list[Page]:
     ]
     if is_scanned(pages):
         raise ExtractionError(f"{path.name} has too little extractable text (scanned PDFs are not supported)")
-    return pages
+
+    removed = [block for blocks in pages_blocks for block in blocks if is_running_edge(block, running_edges)]
+    report = ExtractionReport(
+        page_count=len(pages),
+        low_text_pages=sum(1 for page in pages if len(page.text.strip()) < MIN_CHARS_PER_PAGE),
+        characters=sum(len(page.text) for page in pages),
+        removed_blocks=len(removed),
+        removed_characters=sum(len(block.text) for block in removed),
+        longest_removed_block=max((len(block.text) for block in removed), default=0),
+    )
+    return ExtractedDocument(pages=pages, report=report)
+
+
+def extract_pages(path: Path) -> list[Page]:
+    """Read every page of a PDF (use extract_document to also get the extraction report)."""
+    return extract_document(path).pages
 
 
 if __name__ == "__main__":
