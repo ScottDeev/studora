@@ -71,11 +71,38 @@ def test_judge_faithfulness_requests_the_schema_and_parses_the_reply():
 
 
 def test_invalid_judge_reply_is_an_error():
+    judge = FakeJudge("not json")
     with pytest.raises(JudgeError):
-        judge_faithfulness("Mitochondria make ATP [1].", SOURCES, FakeJudge("not json"))
-
+        judge_faithfulness("Mitochondria make ATP [1].", SOURCES, judge)
+    assert len(judge.formats) == 2
 
 def test_empty_answer_is_not_judged():
     judge = FakeJudge("unused")
     assert judge_faithfulness("", SOURCES, judge) is None
     assert judge.formats == []
+
+class ScriptedJudge:
+    """Returns the given replies in order and records the messages of every call."""
+
+    def __init__(self, replies: list[str]):
+        self.replies = list(replies)
+        self.calls = []
+
+    def complete(self, messages, response_format=None):
+        self.calls.append(messages)
+        return LLMResponse(text=self.replies.pop(0), model="fake-judge", prompt_tokens=500,
+                           completion_tokens=80, latency_seconds=0.0, cost_usd=None)
+
+
+def test_malformed_reply_is_retried_with_a_correction():
+    too_few = JudgeVerdicts(verdicts=[verdict(1, True, True)]).model_dump_json()
+    complete = JudgeVerdicts(verdicts=[verdict(1, True, True), verdict(2, False, None)]).model_dump_json()
+    judge = ScriptedJudge([too_few, complete])
+
+    result = judge_faithfulness("Mitochondria make ATP [1]. They photosynthesize.", SOURCES, judge)
+
+    assert result.faithfulness == 0.5
+    assert len(judge.calls) == 2
+    retry = judge.calls[1]
+    assert retry[2] == {"role": "assistant", "content": too_few}
+    assert "S1-S2" in retry[3]["content"]

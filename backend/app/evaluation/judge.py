@@ -15,6 +15,7 @@ For every answer sentence, decide:
 
 Write the reason before the verdicts. Judge every sentence, in order, exactly once."""
 
+JUDGE_ATTEMPTS = 2    # the second attempt shows the judge its rejected reply and what was wrong with it
 
 class SentenceVerdict(BaseModel):
     """The judge's verdict on one answer sentence. Field order matters: the reason comes before the verdicts."""
@@ -92,13 +93,25 @@ def score_verdicts(sentences: list[str], verdicts: list[SentenceVerdict]) -> Fai
 
 
 def judge_faithfulness(answer_text: str, sources: list[SearchResult], llm: LLMClient) -> FaithfulnessResult | None:
-    """Ask the judge for a verdict on every sentence; None if the answer has no sentences to judge."""
+    """Ask the judge for a verdict on every sentence, with one corrective retry; None if there is nothing to judge."""
     sentences = answer_sentences(answer_text)
     if not sentences:
         return None
-    response = llm.complete(build_judge_messages(sentences, sources), response_format=JudgeVerdicts)
-    try:
-        verdicts = JudgeVerdicts.model_validate_json(response.text).verdicts
-    except ValidationError as error:
-        raise JudgeError(f"The judge's reply does not match the verdict schema: {error}") from error
-    return score_verdicts(sentences, verdicts).model_copy(update={"judge": response})
+    messages = build_judge_messages(sentences, sources)
+    for attempt in range(1, JUDGE_ATTEMPTS + 1):
+        response = llm.complete(messages, response_format=JudgeVerdicts)
+        try:
+            verdicts = JudgeVerdicts.model_validate_json(response.text).verdicts
+            return score_verdicts(sentences, verdicts).model_copy(update={"judge": response})
+        except ValidationError as error:
+            problem = f"the reply does not match the verdict schema: {error}"
+        except JudgeError as error:
+            problem = str(error)
+        if attempt < JUDGE_ATTEMPTS:
+            messages = messages + [
+                {"role": "assistant", "content": response.text},
+                {"role": "user", "content": f"That reply could not be used: {problem}\n"
+                                            f"Return exactly one verdict for each sentence S1-S{len(sentences)}, "
+                                            f"as JSON matching the schema."},
+            ]
+    raise JudgeError(f"The judge's reply was unusable after {JUDGE_ATTEMPTS} attempts; {problem}")

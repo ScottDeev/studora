@@ -86,3 +86,9 @@ def test_grounded_answer_has_verified_citations():
     assert answer.text == "Mitochondria make ATP [1]."
     assert [c.page_start for c in answer.citations] == [11]
     assert "Mitochondria make ATP." in llm.calls[0][1]["content"]
+
+def test_wide_brackets_are_normalised_and_resolved():
+    text, citations, invalid = resolve_citations("They are called cristae\u30101\u3011\u30102\u3011.", SOURCES)
+    assert text == "They are called cristae[1][2]."
+    assert [c.number for c in citations] == [1, 2]
+    assert invalid == []

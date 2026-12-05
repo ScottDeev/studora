@@ -11,6 +11,7 @@ from app.rag.vector_store import Retriever, SearchResult
 
 CITATION_GROUP = re.compile(r"\[(\d+(?:\s*,\s*\d+)*)\]")   # [2], [1, 3]
 CURLY_APOSTROPHE = "\u2019"
+WIDE_BRACKETS = str.maketrans({"\u3010": "[", "\u3011": "]", "\uff3b": "[", "\uff3d": "]"})   # 【】 and ［］
 
 AbstainReason = Literal["low_relevance", "not_in_sources"]
 
@@ -45,7 +46,8 @@ def is_abstention(text: str) -> bool:
 
 
 def resolve_citations(text: str, sources: list[SearchResult]) -> tuple[str, list[Citation], list[int]]:
-    """Keep citations that point to a real source, remove the rest, and resolve each kept one to its pages."""
+    """Normalise bracket styles, keep citations that point to a real source, remove the rest, resolve the kept ones."""
+    text = text.translate(WIDE_BRACKETS)
     cited: list[int] = []
     invalid: list[int] = []
 
