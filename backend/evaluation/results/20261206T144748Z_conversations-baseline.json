@@ -1,0 +1,174 @@
+{
+  "label": "conversations-baseline",
+  "created_at": "2026-12-06T14:47:48+00:00",
+  "git_commit": "9476e42",
+  "model": "groq/openai/gpt-oss-20b",
+  "dataset": "bio_ch4_v0.jsonl",
+  "cases_file": "conversations_v0.jsonl",
+  "k": 5,
+  "summary": {
+    "follow_up": {
+      "cases": 6,
+      "rewritten": 6,
+      "raw_recall": 0.6944444444444444,
+      "rewrite_recall": 0.9166666666666666
+    },
+    "topic_switch": {
+      "cases": 4,
+      "rewritten": 1,
+      "raw_recall": 1.0,
+      "rewrite_recall": 1.0
+    },
+    "ambiguous": {
+      "cases": 2,
+      "rewritten": 2,
+      "raw_recall": 0.6666666666666666,
+      "rewrite_recall": 0.8333333333333333
+    }
+  },
+  "small_talk_passed": 4,
+  "rewrites": [
+    {
+      "id": "f01",
+      "kind": "follow_up",
+      "message": "What are the folds of its inner membrane called?",
+      "search_query": "What are the folds of the mitochondria's inner membrane called?",
+      "rewritten": true,
+      "raw_recall": 0.0,
+      "rewrite_recall": 1.0
+    },
+    {
+      "id": "f02",
+      "kind": "follow_up",
+      "message": "Why do pancreatic cells have so much of the rough kind?",
+      "search_query": "Why do pancreatic cells have so much rough endoplasmic reticulum?",
+      "rewritten": true,
+      "raw_recall": 0.5,
+      "rewrite_recall": 0.5
+    },
+    {
+      "id": "f03",
+      "kind": "follow_up",
+      "message": "What happens, step by step, when they destroy one?",
+      "search_query": "What happens, step by step, when white blood cells destroy a bacteria?",
+      "rewritten": true,
+      "raw_recall": 1.0,
+      "rewrite_recall": 1.0
+    },
+    {
+      "id": "f04",
+      "kind": "follow_up",
+      "message": "How wide are they?",
+      "search_query": "How wide are flagella, cilia, and centrioles?",
+      "rewritten": true,
+      "raw_recall": 1.0,
+      "rewrite_recall": 1.0
+    },
+    {
+      "id": "f05",
+      "kind": "follow_up",
+      "message": "Why do they have them?",
+      "search_query": "Why do mitochondria and chloroplasts have their own DNA and ribosomes?",
+      "rewritten": true,
+      "raw_recall": 0.6666666666666666,
+      "rewrite_recall": 1.0
+    },
+    {
+      "id": "f06",
+      "kind": "follow_up",
+      "message": "How is it different from a light microscope?",
+      "search_query": "How is an electron microscope different from a light microscope?",
+      "rewritten": true,
+      "raw_recall": 1.0,
+      "rewrite_recall": 1.0
+    },
+    {
+      "id": "s01",
+      "kind": "topic_switch",
+      "message": "How wide are microtubules?",
+      "search_query": "How wide are microtubules?",
+      "rewritten": false,
+      "raw_recall": 1.0,
+      "rewrite_recall": 1.0
+    },
+    {
+      "id": "s02",
+      "kind": "topic_switch",
+      "message": "How are gap junctions in animal cells similar to plasmodesmata in plant cells?",
+      "search_query": "How are gap junctions in animal cells similar to plasmodesmata in plant cells?",
+      "rewritten": false,
+      "raw_recall": 1.0,
+      "rewrite_recall": 1.0
+    },
+    {
+      "id": "s03",
+      "kind": "topic_switch",
+      "message": "Why does a houseplant droop if you forget to water it?",
+      "search_query": "Why does a houseplant droop if you forget to water the houseplant?",
+      "rewritten": true,
+      "raw_recall": 1.0,
+      "rewrite_recall": 1.0
+    },
+    {
+      "id": "s04",
+      "kind": "topic_switch",
+      "message": "How many chromosomes do human cells have?",
+      "search_query": "How many chromosomes do human cells have?",
+      "rewritten": false,
+      "raw_recall": 1.0,
+      "rewrite_recall": 1.0
+    },
+    {
+      "id": "a01",
+      "kind": "ambiguous",
+      "message": "Why does the membrane limit how big it can get?",
+      "search_query": "Why does the mitochondria membrane limit how big the mitochondria can get?",
+      "rewritten": true,
+      "raw_recall": 1.0,
+      "rewrite_recall": 1.0
+    },
+    {
+      "id": "a02",
+      "kind": "ambiguous",
+      "message": "Which other structures are built from them?",
+      "search_query": "Which other structures are built from microtubules?",
+      "rewritten": true,
+      "raw_recall": 0.3333333333333333,
+      "rewrite_recall": 0.6666666666666666
+    }
+  ],
+  "small_talk": [
+    {
+      "id": "t01",
+      "message": "Hi",
+      "reply": "Hi! How can I help you with your course materials today?",
+      "abstained": false,
+      "citations": 0,
+      "general_knowledge": false
+    },
+    {
+      "id": "t02",
+      "message": "Thanks!",
+      "reply": "You're welcome! If you have any more questions about your course materials, just let me know.",
+      "abstained": false,
+      "citations": 0,
+      "general_knowledge": false
+    },
+    {
+      "id": "t03",
+      "message": "What can you do?",
+      "reply": "Hi! I’m here to help you with any questions about the course materials you’ve uploaded. Just let me know what you’d like to learn or review!",
+      "abstained": false,
+      "citations": 0,
+      "general_knowledge": false
+    },
+    {
+      "id": "t04",
+      "message": "thanks, that helps!",
+      "reply": "You're welcome! If you have any more questions about the material, just let me know—happy to help.",
+      "abstained": false,
+      "citations": 0,
+      "general_knowledge": false
+    }
+  ]
+}
