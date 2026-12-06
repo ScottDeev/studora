@@ -1,21 +1,24 @@
 """Chat with your course materials, streamed as Server-Sent Events: token, then sources, then done (or error)."""
+import asyncio
 import logging
 from collections.abc import AsyncIterator
 from typing import Annotated
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.sse import EventSourceResponse, ServerSentEvent
 from pydantic import StringConstraints
 
-from app.api.dependencies import DocumentSearchDep, LLMDep
-from app.api.schemas import ApiModel, RequestModel, ResourceId
-from app.core.auth import CurrentUserDep
+from app.api.dependencies import ConversationRepositoryDep, CourseRepositoryDep, DocumentSearchDep, LLMDep
+from app.api.schemas import ApiModel, RequestModel, ResourceId, Source
+from app.core.auth import CurrentUser, CurrentUserDep
 from app.rag.answering import AbstainReason, Answer, stream_answer
+from app.repositories.conversations import AnswerDetails, Conversation, ConversationRepository
 
 logger = logging.getLogger(__name__)
 router = APIRouter(tags=["chat"])
 
 MAX_MESSAGE_CHARS = 2000      # a long question costs tokens on every call; this is plenty for a study question
+TITLE_CHARS = 60
 
 
 class ChatRequest(RequestModel):
@@ -28,23 +31,15 @@ class Token(ApiModel):
     content: str
 
 
-class Source(ApiModel):
-    number: int
-    document_id: str
-    document_name: str
-    page_start: int
-    page_end: int
-
-
 class Sources(ApiModel):
     sources: list[Source]
 
 
 class Done(ApiModel):
-    conversation_id: str | None
+    conversation_id: str
     abstained: bool
-    general_knowledge: bool
     abstain_reason: AbstainReason | None
+    general_knowledge: bool
     invalid_citations: list[int]
 
 
@@ -52,7 +47,56 @@ class StreamError(ApiModel):
     message: str
 
 
-def final_events(answer: Answer, conversation_id: str | None) -> list[ServerSentEvent]:
+def check_chat_access(
+    request: ChatRequest, user: CurrentUserDep, courses: CourseRepositoryDep, conversations: ConversationRepositoryDep
+) -> Conversation | None:
+    """Before streaming starts, check the course and conversation are the caller's. None means a new conversation.
+
+    This runs as a dependency because once an SSE stream has begun, it's too late to answer with a 404.
+    """
+    if request.course_id is not None and courses.get(user.id, request.course_id) is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Course not found")
+    if request.conversation_id is None:
+        return None
+    conversation = conversations.get(user.id, request.conversation_id)
+    if conversation is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Conversation not found")
+    if request.course_id is not None and request.course_id != conversation.course_id:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, detail="This conversation belongs to a different course")
+    return conversation
+
+
+def title_from(message: str) -> str:
+    """A conversation's title: its first message, cut to fit a sidebar."""
+    first_line = message.splitlines()[0]
+    return first_line if len(first_line) <= TITLE_CHARS else first_line[:TITLE_CHARS - 1].rstrip() + "…"
+
+
+def save_exchange(
+    conversations: ConversationRepository,
+    user: CurrentUser,
+    conversation: Conversation | None,
+    course_id: str | None,
+    question: str,
+    answer: Answer,
+) -> str:
+    """Store the question and the completed answer, creating the conversation if it's new; returns its id."""
+    if conversation is None:
+        conversation = conversations.create(user.id, course_id, title_from(question))
+    details = AnswerDetails(
+        model_used=answer.llm.model if answer.llm else "none",
+        model_tier=user.tier,
+        source_references=answer.citations,
+        abstained=answer.abstained,
+        general_knowledge=answer.general_knowledge,
+        invalid_citations=answer.invalid_citations,
+    )
+    conversations.add_message(user.id, conversation.id, "user", question)
+    conversations.add_message(user.id, conversation.id, "assistant", answer.text, details)
+    return conversation.id
+
+
+def final_events(answer: Answer, conversation_id: str) -> list[ServerSentEvent]:
     """The events that close a successful stream: the cited sources, then done with the answer's checks."""
     sources = [Source.model_validate(citation.model_dump()) for citation in answer.citations]
     done = Done(
@@ -67,14 +111,23 @@ def final_events(answer: Answer, conversation_id: str | None) -> list[ServerSent
 
 @router.post("/chat/stream", response_class=EventSourceResponse)
 async def chat_stream(
-    request: ChatRequest, user: CurrentUserDep, search: DocumentSearchDep, llm: LLMDep
+    request: ChatRequest,
+    user: CurrentUserDep,
+    conversation: Annotated[Conversation | None, Depends(check_chat_access)],
+    conversations: ConversationRepositoryDep,
+    search: DocumentSearchDep,
+    llm: LLMDep,
 ) -> AsyncIterator[ServerSentEvent]:
-    """Answer from the caller's own documents, sending the model's text as it's written."""
-    retrieve = search.retriever(owner_id=user.id, course_id=request.course_id)
+    """Answer from the caller's own documents, sending the model's text as it's written, and save the exchange."""
+    course_id = conversation.course_id if conversation else request.course_id
+    retrieve = search.retriever(owner_id=user.id, course_id=course_id)
     try:
         async for part in stream_answer(request.message, retrieve, llm):
             if isinstance(part, Answer):
-                for event in final_events(part, request.conversation_id):
+                conversation_id = await asyncio.to_thread(
+                    save_exchange, conversations, user, conversation, course_id, request.message, part
+                )
+                for event in final_events(part, conversation_id):
                     yield event
                 if part.llm:
                     logger.info("chat user=%s prompt=%s completion=%s first_token=%.2fs total=%.2fs",

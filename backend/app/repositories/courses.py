@@ -1,10 +1,10 @@
 """Courses: what's stored, the interface every storage backend implements, and an in-memory backend."""
-import uuid
 from datetime import UTC, datetime
 from typing import Protocol
 
 from pydantic import BaseModel
 
+from app.repositories.ids import new_id
 
 class Course(BaseModel):
     """A course as stored. Every course belongs to exactly one owner."""
@@ -22,16 +22,12 @@ class CourseRepository(Protocol):
 
     def create(self, owner_id: str, title: str, description: str = "") -> Course: ...
 
-    def list(self, owner_id: str) -> list[Course]: ...
+    def for_owner(self, owner_id: str) -> list[Course]: ...
 
     def get(self, owner_id: str, course_id: str) -> Course | None: ...
 
     def delete(self, owner_id: str, course_id: str) -> bool: ...
 
-
-def new_id() -> str:
-    """A random id that is unguessable and safe in URLs and filters."""
-    return uuid.uuid4().hex
 
 
 class InMemoryCourseRepository:
@@ -47,7 +43,7 @@ class InMemoryCourseRepository:
         self.courses[course.id] = course
         return course
 
-    def list(self, owner_id: str) -> list[Course]:
+    def for_owner(self, owner_id: str) -> list[Course]:
         return [course for course in self.courses.values() if course.owner_id == owner_id]
 
     def get(self, owner_id: str, course_id: str) -> Course | None:

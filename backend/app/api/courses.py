@@ -40,7 +40,7 @@ def create_course(body: CourseCreate, user: CurrentUserDep, courses: CourseRepos
 @router.get("", response_model=list[CourseOut])
 def list_courses(user: CurrentUserDep, courses: CourseRepositoryDep) -> list[Course]:
     """The caller's courses, oldest first."""
-    return courses.list(user.id)
+    return courses.for_owner(user.id)
 
 
 @router.get("/{course_id}", response_model=CourseOut)

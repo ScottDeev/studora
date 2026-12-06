@@ -5,7 +5,7 @@ def test_created_course_can_be_read_back_by_its_owner():
     repository = InMemoryCourseRepository()
     course = repository.create("alice", "Biology", "Cells")
     assert repository.get("alice", course.id) == course
-    assert repository.list("alice") == [course]
+    assert repository.for_owner("alice") == [course]
     assert course.created_at == course.updated_at
 
 
@@ -13,7 +13,7 @@ def test_owners_never_see_each_others_courses():
     repository = InMemoryCourseRepository()
     course = repository.create("alice", "Biology")
     assert repository.get("bob", course.id) is None
-    assert repository.list("bob") == []
+    assert repository.for_owner("bob") == []
     assert repository.delete("bob", course.id) is False
     assert repository.get("alice", course.id) == course
 
