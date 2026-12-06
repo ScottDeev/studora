@@ -1,4 +1,5 @@
 from types import SimpleNamespace
+import asyncio
 
 import time
 import litellm
@@ -139,3 +140,79 @@ def test_other_errors_are_not_retried(monkeypatch):
     with pytest.raises(ValueError):
         LLMClient(settings=make_settings()).complete([{"role": "user", "content": "Hi"}])
     assert len(attempts) == 1
+
+def chunk(content=None, finish_reason=None, usage=None, has_choice=True):
+    """A streaming chunk shaped like LiteLLM's: a text delta, or the final usage-only chunk."""
+    choice = SimpleNamespace(delta=SimpleNamespace(content=content), finish_reason=finish_reason)
+    return SimpleNamespace(choices=[choice] if has_choice else [], usage=usage)
+
+
+STREAM = [
+    chunk("Mitochondria "),
+    chunk(None),                                   # a reasoning-only chunk: no visible text
+    chunk("make ATP [1]."),
+    chunk(finish_reason="stop"),
+    chunk(has_choice=False, usage=SimpleNamespace(
+        prompt_tokens=120, completion_tokens=9, prompt_tokens_details=None,
+        completion_tokens_details=SimpleNamespace(reasoning_tokens=3),
+    )),
+]
+
+
+def streaming(chunks, calls):
+    """A fake litellm.acompletion that records its arguments and returns the chunks as an async stream."""
+    async def fake_acompletion(**kwargs):
+        calls.append(kwargs)
+
+        async def generate():
+            for item in chunks:
+                yield item
+
+        return generate()
+
+    return fake_acompletion
+
+
+def collect(stream):
+    """Run an async generator to the end and return everything it yielded."""
+    async def gather():
+        return [part async for part in stream]
+
+    return asyncio.run(gather())
+
+
+def test_stream_yields_text_pieces_then_the_full_response(monkeypatch):
+    calls = []
+    monkeypatch.setattr(litellm, "acompletion", streaming(STREAM, calls))
+
+    *pieces, final = collect(LLMClient(settings=make_settings()).stream([{"role": "user", "content": "What makes ATP?"}]))
+
+    assert pieces == ["Mitochondria ", "make ATP [1]."]
+    assert final.text == "Mitochondria make ATP [1]."
+    assert (final.prompt_tokens, final.completion_tokens, final.reasoning_tokens) == (120, 9, 3)
+    assert final.finish_reason == "stop"
+    assert final.first_token_seconds is not None
+    assert calls[0]["stream"] is True
+    assert calls[0]["stream_options"] == {"include_usage": True}
+
+
+def test_stream_retries_a_rate_limit_while_opening(monkeypatch):
+    failures = [litellm.RateLimitError(message="slow down", llm_provider="groq", model="m")]
+    calls = []
+    open_stream = streaming(STREAM, calls)
+
+    async def flaky(**kwargs):
+        if failures:
+            raise failures.pop()
+        return await open_stream(**kwargs)
+
+    async def no_wait(seconds):
+        pass
+
+    monkeypatch.setattr(litellm, "acompletion", flaky)
+    monkeypatch.setattr(asyncio, "sleep", no_wait)
+
+    *pieces, final = collect(LLMClient(settings=make_settings()).stream([{"role": "user", "content": "Hi"}]))
+
+    assert failures == []
+    assert final.text == "Mitochondria make ATP [1]."

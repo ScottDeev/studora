@@ -1,11 +1,14 @@
 """Call chat models through LiteLLM, so the provider is a setting, not code."""
+import asyncio
 import logging
 import time
+from collections.abc import AsyncIterator
 
 import litellm
 from pydantic import BaseModel
 
 from app.core.config import Settings, get_settings
+
 logger = logging.getLogger(__name__)
 
 RETRYABLE_ERRORS = (litellm.RateLimitError, litellm.APIConnectionError, litellm.Timeout)
@@ -27,6 +30,7 @@ class LLMResponse(BaseModel):
     reasoning_tokens: int | None = None      # included in completion_tokens, not added to it
     finish_reason: str | None = None         # "stop" = finished, "length" = cut off by llm_max_tokens
     latency_seconds: float
+    first_token_seconds: float | None = None  # streams only: how long the user waited before text appeared
     cost_usd: float | None
 
 
@@ -35,6 +39,18 @@ def api_key_for(model: str, settings: Settings) -> str | None:
     field = PROVIDER_KEYS.get(model.split("/", 1)[0])
     secret = getattr(settings, field) if field else None
     return secret.get_secret_value() if secret else None
+
+
+def usage_fields(usage) -> dict:
+    """Token counts from a LiteLLM usage object; anything the provider didn't report becomes None."""
+    prompt_details = getattr(usage, "prompt_tokens_details", None)
+    completion_details = getattr(usage, "completion_tokens_details", None)
+    return {
+        "prompt_tokens": getattr(usage, "prompt_tokens", None),
+        "cached_prompt_tokens": getattr(prompt_details, "cached_tokens", None),
+        "completion_tokens": getattr(usage, "completion_tokens", None),
+        "reasoning_tokens": getattr(completion_details, "reasoning_tokens", None),
+    }
 
 
 class LLMClient:
@@ -55,45 +71,89 @@ class LLMClient:
         self.temperature = self.settings.llm_temperature if temperature is None else temperature
         self.max_tokens = max_tokens or self.settings.llm_max_tokens
 
+    def _request(self, messages: list[Message], response_format: type[BaseModel] | None = None) -> dict:
+        """The arguments every call sends; reasoning effort and schema only when they're set."""
+        request = {
+            "model": self.model,
+            "messages": messages,
+            "temperature": self.temperature,
+            "max_tokens": self.max_tokens,
+            "timeout": self.settings.llm_timeout_seconds,
+            "api_key": api_key_for(self.model, self.settings),
+        }
+        if self.reasoning_effort:
+            request["reasoning_effort"] = self.reasoning_effort
+        if response_format is not None:
+            request["response_format"] = response_format
+        return request
+
+    def _backoff(self, attempt: int, error: Exception) -> float:
+        """Seconds to wait before the next attempt (5, 10, 20, 40), logged so retries are visible."""
+        wait = FIRST_BACKOFF_SECONDS * 2 ** (attempt - 1)
+        logger.warning("%s: %s, retry %d of %d in %.0fs", self.model, type(error).__name__,
+                       attempt, MAX_ATTEMPTS - 1, wait)
+        return wait
+
     def complete(self, messages: list[Message], response_format: type[BaseModel] | None = None) -> LLMResponse:
         """Get one full reply; with response_format, the provider constrains it to that schema's JSON."""
-        options = {}
-        if self.reasoning_effort:
-            options["reasoning_effort"] = self.reasoning_effort
-        if response_format is not None:
-            options["response_format"] = response_format
+        request = self._request(messages, response_format)
         for attempt in range(1, MAX_ATTEMPTS + 1):
             started = time.perf_counter()
             try:
-                response = litellm.completion(
-                    model=self.model,
-                    messages=messages,
-                    temperature=self.temperature,
-                    max_tokens=self.max_tokens,
-                    timeout=self.settings.llm_timeout_seconds,
-                    api_key=api_key_for(self.model, self.settings),
-                    **options,
+                response = litellm.completion(**request)
+                break
+            except RETRYABLE_ERRORS as error:
+                if attempt == MAX_ATTEMPTS:
+                    raise
+                time.sleep(self._backoff(attempt, error))
+        choice = response.choices[0]
+        return LLMResponse(
+            text=choice.message.content or "",
+            model=self.model,
+            **usage_fields(getattr(response, "usage", None)),
+            finish_reason=choice.finish_reason,
+            latency_seconds=time.perf_counter() - started,
+            cost_usd=response._hidden_params.get("response_cost"),
+        )
+
+    async def stream(self, messages: list[Message]) -> AsyncIterator[str | LLMResponse]:
+        """Yield the reply's text pieces as they arrive, then one LLMResponse with the full text and usage.
+
+        Retries only while opening the stream: once text has gone out, retrying would send it twice.
+        """
+        started = time.perf_counter()
+        for attempt in range(1, MAX_ATTEMPTS + 1):
+            try:
+                chunks = await litellm.acompletion(
+                    **self._request(messages), stream=True, stream_options={"include_usage": True}
                 )
                 break
             except RETRYABLE_ERRORS as error:
                 if attempt == MAX_ATTEMPTS:
                     raise
-                wait = FIRST_BACKOFF_SECONDS * 2 ** (attempt - 1)
-                logger.warning("%s: %s, retry %d of %d in %.0fs", self.model, type(error).__name__,
-                               attempt, MAX_ATTEMPTS - 1, wait)
-                time.sleep(wait)
-        usage = getattr(response, "usage", None)
-        prompt_details = getattr(usage, "prompt_tokens_details", None)
-        completion_details = getattr(usage, "completion_tokens_details", None)
-        choice = response.choices[0]
-        return LLMResponse(
-            text=choice.message.content or "",
+                await asyncio.sleep(self._backoff(attempt, error))
+
+        parts: list[str] = []
+        usage = finish_reason = first_token_seconds = None
+        async for chunk in chunks:
+            usage = getattr(chunk, "usage", None) or usage          # arrives in the last chunk
+            if not chunk.choices:
+                continue
+            choice = chunk.choices[0]
+            finish_reason = choice.finish_reason or finish_reason
+            text = choice.delta.content                             # None for reasoning-only chunks
+            if text:
+                if first_token_seconds is None:
+                    first_token_seconds = time.perf_counter() - started
+                parts.append(text)
+                yield text
+
+        yield LLMResponse(
+            text="".join(parts),
             model=self.model,
-            prompt_tokens=getattr(usage, "prompt_tokens", None),
-            cached_prompt_tokens=getattr(prompt_details, "cached_tokens", None),
-            completion_tokens=getattr(usage, "completion_tokens", None),
-            reasoning_tokens=getattr(completion_details, "reasoning_tokens", None),
-            finish_reason=choice.finish_reason,
+            **usage_fields(usage),
+            finish_reason=finish_reason,
             latency_seconds=time.perf_counter() - started,
-            cost_usd=response._hidden_params.get("response_cost"),
+            first_token_seconds=first_token_seconds,
+            cost_usd=None,
         )
