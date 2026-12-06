@@ -35,6 +35,8 @@ class DocumentRepository(Protocol):
 
     def for_owner(self, owner_id: str, course_id: str | None = None) -> list[Document]: ...
 
+    def update(self, document: Document) -> bool: ...
+
     def delete(self, owner_id: str, document_id: str) -> bool: ...
 
 
@@ -57,7 +59,13 @@ class InMemoryDocumentRepository:
             document for document in self.documents.values()
             if document.owner_id == owner_id and (course_id is None or document.course_id == course_id)
         ]
-
+    
+    def update(self, document: Document) -> bool:
+        if self.get(document.owner_id, document.id) is None:
+            return False                # deleted meanwhile: don't bring it back
+        self.documents[document.id] = document
+        return True
+    
     def delete(self, owner_id: str, document_id: str) -> bool:
         if self.get(owner_id, document_id) is None:
             return False

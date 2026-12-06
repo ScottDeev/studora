@@ -32,6 +32,7 @@ class Settings(BaseSettings):
     judge_max_tokens: int = 2000                    # reasoning plus one verdict per sentence
     upload_dir: Path = BACKEND_DIR / "data" / "uploads"   # local file storage until Firebase Storage
     max_upload_mb: int = 20
+    max_pages: int = 300                 # longer PDFs fail before embedding, which is the slow part
     hf_token: SecretStr | None = None
     groq_api_key: SecretStr | None = None
 

@@ -60,3 +60,13 @@ def test_reingesting_replaces_chunks_instead_of_duplicating(store):
     store.replace_document(info, make_chunks("one", "two"), [[1, 0, 0], [0, 1, 0]], FAKE_MODEL)
 
     assert store.count("cells") == 2
+
+def test_delete_document_removes_only_that_owners_document(store):
+    store.replace_document(doc("alice", "bio", "cells"), make_chunks("a", "b"), [[1, 0, 0], [0, 1, 0]], FAKE_MODEL)
+    store.replace_document(doc("alice", "bio", "genes"), make_chunks("c"), [[0, 0, 1]], FAKE_MODEL)
+
+    store.delete_document("bob", "cells")       # not Bob's: nothing happens
+    assert store.count("cells") == 2
+
+    store.delete_document("alice", "cells")
+    assert (store.count("cells"), store.count("genes")) == (0, 1)

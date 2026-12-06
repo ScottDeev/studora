@@ -11,11 +11,36 @@ from app.llm.client import LLMClient
 from app.rag.search import DocumentSearch
 from app.repositories.courses import CourseRepository, InMemoryCourseRepository
 from app.repositories.conversations import ConversationRepository, InMemoryConversationRepository
+from app.rag.chunking import TokenCounter, embedding_token_counter
+from app.rag.embeddings import Embedder
+from app.rag.vector_store import VectorStore
 
 @lru_cache
-def get_document_search() -> DocumentSearch:
-    """One DocumentSearch per process: the embedding model loads on the first request, not on every one."""
-    return DocumentSearch()
+def get_embedder() -> Embedder:
+    """One embedding model per process: it loads on the first request that needs it, not on every one."""
+    return Embedder()
+
+
+@lru_cache
+def get_vector_store() -> VectorStore:
+    """One vector store client per process, shared by search, processing and deletes."""
+    return VectorStore()
+
+
+@lru_cache
+def get_token_counter() -> TokenCounter:
+    """The embedding model's tokenizer, which decides chunk sizes."""
+    return embedding_token_counter()
+
+
+EmbedderDep = Annotated[Embedder, Depends(get_embedder)]
+VectorStoreDep = Annotated[VectorStore, Depends(get_vector_store)]
+TokenCounterDep = Annotated[TokenCounter, Depends(get_token_counter)]
+
+
+def get_document_search(embedder: EmbedderDep, store: VectorStoreDep) -> DocumentSearch:
+    """Search over the shared embedder and store; building it is cheap."""
+    return DocumentSearch(embedder, store)
 
 
 def get_llm() -> LLMClient:

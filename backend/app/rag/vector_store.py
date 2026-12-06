@@ -51,9 +51,7 @@ class VectorStore:
         self, info: DocumentInfo, chunks: list[Chunk], vectors: list[list[float]], embedding_model: str
     ) -> None:
         """Index a document's chunks, first removing any it already has, so re-running is safe."""
-        self.collection.delete(
-            where={"$and": [{"owner_id": info.owner_id}, {"document_id": info.document_id}]}
-        )
+        self.delete_document(info.owner_id, info.document_id)
         if not chunks:
             return
         self.collection.add(
@@ -72,6 +70,10 @@ class VectorStore:
             ],
         )
 
+    def delete_document(self, owner_id: str, document_id: str) -> None:
+        """Remove every chunk of one of this owner's documents. Does nothing if it has none."""
+        self.collection.delete(where={"$and": [{"owner_id": owner_id}, {"document_id": document_id}]})
+    
     def search(
         self, query_vector: list[float], owner_id: str, course_id: str | None = None, k: int | None = None
     ) -> list[SearchResult]:

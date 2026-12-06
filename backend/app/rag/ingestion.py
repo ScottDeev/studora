@@ -6,7 +6,7 @@ from pydantic import BaseModel
 
 from app.rag.chunking import TokenCounter, chunk_pages
 from app.rag.embeddings import Embedder
-from app.rag.extraction import ExtractionReport, extract_document
+from app.rag.extraction import ExtractionReport, ExtractionError, extract_document
 from app.rag.vector_store import DocumentInfo, VectorStore
 
 logger = logging.getLogger(__name__)
@@ -22,10 +22,21 @@ class IngestionReport(BaseModel):
 
 
 def ingest_document(
-    path: Path, info: DocumentInfo, embedder: Embedder, store: VectorStore, count_tokens: TokenCounter
+    path: Path,
+    info: DocumentInfo,
+    embedder: Embedder,
+    store: VectorStore,
+    count_tokens: TokenCounter,
+    max_pages: int | None = None,
 ) -> IngestionReport:
-    """Index one PDF and report what happened. Re-running replaces the previous chunks."""
+    """Index one PDF and report what happened. Re-running replaces the previous chunks.
+
+    With max_pages, a longer PDF raises ExtractionError before anything is embedded.
+    """
     extracted = extract_document(path)
+    if max_pages is not None and extracted.report.page_count > max_pages:
+        raise ExtractionError(f"{path.name} has {extracted.report.page_count} pages; the limit is {max_pages}")
+    chunks = chunk_pages(extracted.pages, count_tokens)
     chunks = chunk_pages(extracted.pages, count_tokens)
     vectors = embedder.embed_documents([chunk.text for chunk in chunks])
     store.replace_document(info, chunks, vectors, embedder.model_name)
