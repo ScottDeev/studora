@@ -33,11 +33,17 @@ STYLE = {
 
 
 def load_runs(results_dir: Path) -> tuple[list[dict], list[dict]]:
-    """Read every result file, oldest first, and keep the latest few retrieval and generation runs."""
+    """Read every result file, oldest first, and keep the latest few retrieval and generation runs.
+
+    Other kinds of run (such as conversation evals) are skipped: these charts don't cover them.
+    """
     retrieval, generation = [], []
     for path in sorted(results_dir.glob("*.json")):
         run = json.loads(path.read_text(encoding="utf-8"))
-        (generation if "outcomes" in run["summary"] else retrieval).append(run)
+        if "outcomes" in run["summary"]:
+            generation.append(run)
+        elif "overall" in run["summary"]:
+            retrieval.append(run)
     return retrieval[-MAX_RUNS:], generation[-MAX_RUNS:]
 
 
