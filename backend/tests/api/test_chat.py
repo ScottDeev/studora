@@ -23,22 +23,36 @@ class FakeSearch:
     def __init__(self, results):
         self.results = results
         self.scopes = []
+        self.queries = []
 
     def retriever(self, owner_id, course_id=None):
         self.scopes.append((owner_id, course_id))
-        return lambda question, k: self.results[:k]
+
+        def retrieve(question, k):
+            self.queries.append(question)
+            return self.results[:k]
+
+        return retrieve
 
 
 class FakeLLM:
     """Streams a fixed reply in small pieces, or fails partway through."""
 
-    def __init__(self, reply="", fail=False):
+    def __init__(self, reply="", fail=False, rewrite="unused"):
         self.reply = reply
         self.fail = fail
+        self.rewrite = rewrite
         self.called = False
+        self.streamed = []
+
+    def complete(self, messages):
+        """Used for rewriting follow-up questions."""
+        return LLMResponse(text=self.rewrite, model="fake", prompt_tokens=50, completion_tokens=8,
+                           latency_seconds=0.0, cost_usd=None)
 
     async def stream(self, messages):
         self.called = True
+        self.streamed.append(messages)
         for start in range(0, len(self.reply), 4):
             yield self.reply[start:start + 4]
         if self.fail:
@@ -194,3 +208,21 @@ def test_a_greeting_gets_a_reply_with_no_sources():
     assert "".join(data["content"] for name, data in events if name == "token") == llm.reply
     assert events[-2] == ("sources", {"sources": []})
     assert events[-1][1]["abstained"] is False
+
+def test_a_follow_up_is_searched_as_a_standalone_question_and_answered_in_context():
+    conversations = InMemoryConversationRepository()
+    search = FakeSearch([SOURCE])
+    llm = FakeLLM("Mitochondria make ATP [1].", rewrite="Where are mitochondria found?")
+    client = client_with(search, llm, conversations=conversations)
+
+    first = read_events(client.post("/api/v1/chat/stream", headers=AUTH, json={"message": "What do mitochondria do?"}))
+    conversation_id = first[-1][1]["conversationId"]
+    client.post("/api/v1/chat/stream", headers=AUTH,
+                json={"message": "Where are they found?", "conversationId": conversation_id})
+
+    assert search.queries == ["What do mitochondria do?", "Where are mitochondria found?"]
+    second_call = llm.streamed[1]
+    assert [m["role"] for m in second_call] == ["system", "user", "assistant", "user"]
+    assert second_call[-1]["content"].endswith("Student: Where are they found?")
+    saved = conversations.messages("alice", conversation_id)[-1]
+    assert saved.details.search_query == "Where are mitochondria found?"

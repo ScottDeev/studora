@@ -31,6 +31,7 @@ class AnswerDetails(BaseModel):
     abstained: bool = False
     general_knowledge: bool = False
     invalid_citations: list[int] = []
+    search_query: str | None = None          # what retrieval searched for, so a bad rewrite can be traced
 
 
 class Message(BaseModel):

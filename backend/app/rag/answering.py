@@ -5,6 +5,9 @@ from typing import Literal
 
 from pydantic import BaseModel
 
+from app.llm.client import LLMClient, LLMResponse, Message
+from app.rag.citations import cited_numbers
+from app.rag.history import recent_history, search_query_for
 from app.core.config import get_settings
 from app.llm.client import LLMClient, LLMResponse
 from app.rag.citations import cited_numbers
@@ -38,6 +41,7 @@ class Answer(BaseModel):
     ...
     abstain_reason: AbstainReason | None = None
     general_knowledge: bool = False          # the reply has a labelled general-knowledge part
+    search_query: str | None = None          # what retrieval searched for: the message, or its standalone rewrite
     invalid_citations: list[int] = []
     top_score: float | None
     sources: list[SearchResult]
@@ -83,7 +87,7 @@ def relevant_sources(retrieved: list[SearchResult], min_score: float) -> list[Se
     return retrieved if top_score is not None and top_score >= min_score else []
 
 
-def build_answer(response: LLMResponse, sources: list[SearchResult], top_score: float | None) -> Answer:
+def build_answer(response: LLMResponse, sources: list[SearchResult], top_score: float | None, search_query: str) -> Answer:
     """The model's reply as written, annotated: citations checked against the sources it was shown, abstention, labels."""
     citations, invalid = check_citations(response.text, sources)
     abstained = is_abstention(response.text)
@@ -96,10 +100,10 @@ def build_answer(response: LLMResponse, sources: list[SearchResult], top_score: 
         abstain_reason=reason,
         general_knowledge=bool(split_general_knowledge(response.text)[1]),
         top_score=top_score,
+        search_query=search_query,
         sources=sources,
         llm=response,
     )
-
 
 def answer_question(
     question: str,
@@ -107,13 +111,17 @@ def answer_question(
     llm: LLMClient,
     k: int | None = None,
     min_score: float | None = None,
+    history: list[Message] | None = None,
+    rewriter: LLMClient | None = None,
 ) -> Answer:
-    """Retrieve, keep the sources only if they're relevant, and let the model reply with or without them."""
+    """Search (with a standalone rewrite of a follow-up), keep relevant sources, and let the model reply in context."""
+    history = history or []
     k, min_score = retrieval_limits(k, min_score)
-    retrieved = retrieve(question, k)
+    search_query = search_query_for(question, history, rewriter or llm)
+    retrieved = retrieve(search_query, k)
     sources = relevant_sources(retrieved, min_score)
-    response = llm.complete(build_messages(question, sources))
-    return build_answer(response, sources, best_score(retrieved))
+    response = llm.complete(build_messages(question, sources, recent_history(history)))
+    return build_answer(response, sources, best_score(retrieved), search_query)
 
 
 async def stream_answer(
@@ -122,10 +130,17 @@ async def stream_answer(
     llm: LLMClient,
     k: int | None = None,
     min_score: float | None = None,
+    history: list[Message] | None = None,
+    rewriter: LLMClient | None = None,
 ) -> AsyncIterator[str | Answer]:
     """Like answer_question, but yields the model's text exactly as it arrives, then the annotated Answer."""
+    history = history or []
     k, min_score = retrieval_limits(k, min_score)
-    retrieved = await asyncio.to_thread(retrieve, question, k)     # embedding and search block: keep them off the event loop
+    search_query = await asyncio.to_thread(search_query_for, question, history, rewriter or llm)
+    retrieved = await asyncio.to_thread(retrieve, search_query, k)     # blocking work stays off the event loop
     sources = relevant_sources(retrieved, min_score)
-    async for part in llm.stream(build_messages(question, sources)):
-        yield build_answer(part, sources, best_score(retrieved)) if isinstance(part, LLMResponse) else part
+    async for part in llm.stream(build_messages(question, sources, recent_history(history))):
+        if isinstance(part, LLMResponse):
+            yield build_answer(part, sources, best_score(retrieved), search_query)
+        else:
+            yield part

@@ -13,6 +13,7 @@ from app.api.schemas import ApiModel, RequestModel, ResourceId, Source
 from app.core.auth import CurrentUser, CurrentUserDep
 from app.rag.answering import AbstainReason, Answer, stream_answer
 from app.repositories.conversations import AnswerDetails, Conversation, ConversationRepository
+from app.llm.client import Message
 
 logger = logging.getLogger(__name__)
 router = APIRouter(tags=["chat"])
@@ -90,11 +91,20 @@ def save_exchange(
         abstained=answer.abstained,
         general_knowledge=answer.general_knowledge,
         invalid_citations=answer.invalid_citations,
+        search_query=answer.search_query,
     )
     conversations.add_message(user.id, conversation.id, "user", question)
     conversations.add_message(user.id, conversation.id, "assistant", answer.text, details)
     return conversation.id
 
+def load_history(
+    conversations: ConversationRepository, user: CurrentUser, conversation: Conversation | None
+) -> list[Message]:
+    """The conversation's earlier messages as chat messages (role and text), or none for a new conversation."""
+    if conversation is None:
+        return []
+    return [{"role": message.role, "content": message.content}
+            for message in conversations.messages(user.id, conversation.id)]
 
 def final_events(answer: Answer, conversation_id: str) -> list[ServerSentEvent]:
     """The events that close a successful stream: the cited sources, then done with the answer's checks."""
@@ -122,7 +132,8 @@ async def chat_stream(
     course_id = conversation.course_id if conversation else request.course_id
     retrieve = search.retriever(owner_id=user.id, course_id=course_id)
     try:
-        async for part in stream_answer(request.message, retrieve, llm):
+        history = await asyncio.to_thread(load_history, conversations, user, conversation)
+        async for part in stream_answer(request.message, retrieve, llm, history=history):
             if isinstance(part, Answer):
                 conversation_id = await asyncio.to_thread(
                     save_exchange, conversations, user, conversation, course_id, request.message, part

@@ -37,3 +37,10 @@ def test_without_sources_the_model_is_told_none_were_found():
 def test_system_prompt_states_the_exact_abstention_sentence_and_label():
     assert NOT_FOUND in SYSTEM_PROMPT
     assert f'"{GENERAL_KNOWLEDGE}"' in SYSTEM_PROMPT
+
+def test_earlier_turns_go_between_the_rules_and_the_latest_message():
+    history = [{"role": "user", "content": "What do mitochondria do?"}, {"role": "assistant", "content": "Make ATP."}]
+    messages = build_messages("Where?", [], history)
+    assert [m["role"] for m in messages] == ["system", "user", "assistant", "user"]
+    assert messages[1:3] == history
+    assert messages[-1]["content"].endswith("Student: Where?")

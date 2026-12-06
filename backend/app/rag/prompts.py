@@ -34,11 +34,14 @@ def format_sources(results: list[SearchResult]) -> str:
     )
 
 
-def build_messages(question: str, results: list[SearchResult]) -> list[dict[str, str]]:
-    """Chat messages: rules as the system message; the sources (or a note that none were found), then the student's message."""
+def build_messages(
+    question: str, results: list[SearchResult], history: list[dict[str, str]] | None = None
+) -> list[dict[str, str]]:
+    """Chat messages: the rules, then earlier turns (if any), then the sources and the student's latest message."""
     sources = format_sources(results) if results else NO_SOURCES
     user = f"<sources>\n{sources}\n</sources>\n\nStudent: {question}"
     return [
         {"role": "system", "content": SYSTEM_PROMPT},
+        *(history or []),
         {"role": "user", "content": user},
     ]

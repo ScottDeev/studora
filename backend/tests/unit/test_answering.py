@@ -138,3 +138,45 @@ def test_stream_replies_without_weak_sources():
     assert "".join(pieces) == llm.reply
     assert answer.sources == []
     assert not answer.abstained
+
+class FakeRewriter:
+    """Always rewrites to the same standalone question."""
+
+    def __init__(self, reply):
+        self.reply = reply
+
+    def complete(self, messages):
+        return LLMResponse(text=self.reply, model="fake", prompt_tokens=50, completion_tokens=8,
+                           latency_seconds=0.0, cost_usd=None)
+
+
+def recording_retriever(sources, searched):
+    def retrieve(question, k):
+        searched.append(question)
+        return sources[:k]
+    return retrieve
+
+
+HISTORY = [
+    {"role": "user", "content": "What do mitochondria do?"},
+    {"role": "assistant", "content": "They make ATP [1]."},
+]
+
+
+def test_a_follow_up_searches_with_the_rewrite_but_the_model_sees_the_real_message_and_history():
+    searched, llm = [], FakeLLM("In muscle cells [1].")
+    answer = answer_question("Where are they?", recording_retriever(SOURCES, searched), llm, k=5, min_score=0.5,
+                             history=HISTORY, rewriter=FakeRewriter("Where are mitochondria?"))
+    assert searched == ["Where are mitochondria?"]
+    assert answer.search_query == "Where are mitochondria?"
+    sent = llm.calls[0]
+    assert sent[1:3] == [HISTORY[0], {"role": "assistant", "content": "They make ATP."}]
+    assert sent[-1]["content"].endswith("Student: Where are they?")
+
+
+def test_stream_uses_the_rewrite_for_search_too():
+    searched = []
+    *_, answer = collect(stream_answer("Where are they?", recording_retriever(SOURCES, searched), FakeLLM("Muscle [1]."),
+                                       k=5, min_score=0.5, history=HISTORY, rewriter=FakeRewriter("Where are mitochondria?")))
+    assert searched == ["Where are mitochondria?"]
+    assert answer.search_query == "Where are mitochondria?"
