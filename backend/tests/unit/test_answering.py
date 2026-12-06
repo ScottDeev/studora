@@ -1,5 +1,9 @@
+import asyncio
+
+from app.rag.answering import NOT_FOUND, answer_question, check_citations, is_abstention, stream_answer
+from app.rag.vector_store import SearchResult
 from app.llm.client import LLMResponse
-from app.rag.answering import NOT_FOUND, answer_question, is_abstention, resolve_citations
+from app.rag.answering import NOT_FOUND, answer_question, is_abstention
 from app.rag.vector_store import SearchResult
 
 
@@ -29,24 +33,16 @@ class FakeLLM:
             text=self.reply, model="fake", prompt_tokens=100, completion_tokens=10,
             latency_seconds=0.0, cost_usd=None,
         )
+    async def stream(self, messages):
+        """The same reply, three characters at a time, then the full response, like LLMClient.stream."""
+        for start in range(0, len(self.reply), 3):
+            yield self.reply[start:start + 3]
+        yield self.complete(messages)
 
 
 def retriever_returning(sources):
     return lambda question, k: sources[:k]
 
-
-def test_valid_citations_resolve_to_pages_and_invalid_ones_are_removed():
-    text, citations, invalid = resolve_citations("ATP comes from mitochondria [1][7].", SOURCES)
-    assert text == "ATP comes from mitochondria [1]."
-    assert [(c.number, c.page_start, c.chunk_index) for c in citations] == [(1, 11, 15)]
-    assert invalid == [7]
-
-
-def test_grouped_and_repeated_citations():
-    text, citations, invalid = resolve_citations("Both organelles [1, 2]. Mitochondria again [1].", SOURCES)
-    assert text == "Both organelles [1][2]. Mitochondria again [1]."
-    assert [c.number for c in citations] == [1, 2]
-    assert invalid == []
 
 
 def test_abstention_detection_ignores_case_and_curly_apostrophes():
@@ -71,11 +67,11 @@ def test_no_results_counts_as_low_relevance():
     assert answer.top_score is None
 
 
-def test_model_abstention_replaces_the_reply_and_keeps_usage():
+def test_model_abstention_is_flagged_and_its_reply_kept_as_written():
     llm = FakeLLM("I couldn't find this in your course materials. But meiosis is cell division.")
     answer = answer_question("What happens in meiosis?", retriever_returning(SOURCES), llm, k=5, min_score=0.5)
     assert answer.abstained and answer.abstain_reason == "not_in_sources"
-    assert answer.text == NOT_FOUND
+    assert answer.text == llm.reply
     assert answer.llm.prompt_tokens == 100
 
 
@@ -87,8 +83,41 @@ def test_grounded_answer_has_verified_citations():
     assert [c.page_start for c in answer.citations] == [11]
     assert "Mitochondria make ATP." in llm.calls[0][1]["content"]
 
-def test_wide_brackets_are_normalised_and_resolved():
-    text, citations, invalid = resolve_citations("They are called cristae\u30101\u3011\u30102\u3011.", SOURCES)
-    assert text == "They are called cristae[1][2]."
-    assert [c.number for c in citations] == [1, 2]
-    assert invalid == []
+def test_citations_resolve_to_pages_and_unknown_numbers_are_reported():
+    citations, invalid = check_citations("ATP comes from mitochondria [1][7].", SOURCES)
+    assert [(c.number, c.page_start, c.chunk_index) for c in citations] == [(1, 11, 15)]
+    assert invalid == [7]
+
+
+def test_the_reply_is_never_rewritten():
+    llm = FakeLLM("Mitochondria make ATP [1][7].")
+    answer = answer_question("What makes ATP?", retriever_returning(SOURCES), llm, k=5, min_score=0.5)
+    assert answer.text == "Mitochondria make ATP [1][7]."
+    assert [c.number for c in answer.citations] == [1]
+    assert answer.invalid_citations == [7]
+
+
+def collect(stream):
+    """Run an async generator to the end and return everything it yielded."""
+    async def gather():
+        return [part async for part in stream]
+
+    return asyncio.run(gather())
+
+
+def test_stream_sends_the_reply_exactly_as_written_then_the_annotated_answer():
+    llm = FakeLLM("Mitochondria make ATP [1][7].")
+    *pieces, answer = collect(stream_answer("What makes ATP?", retriever_returning(SOURCES), llm, k=5, min_score=0.5))
+    assert "".join(pieces) == llm.reply
+    assert answer.text == llm.reply
+    assert [c.number for c in answer.citations] == [1]
+    assert answer.invalid_citations == [7]
+
+
+def test_stream_abstains_on_low_relevance_without_calling_the_llm():
+    llm = FakeLLM("should not be used")
+    parts = collect(stream_answer("Who won the World Cup?", retriever_returning([make_source("x", 0.4, 1, 0)]), llm,
+                                  k=5, min_score=0.5))
+    assert parts[0] == NOT_FOUND
+    assert parts[-1].abstain_reason == "low_relevance"
+    assert llm.calls == []

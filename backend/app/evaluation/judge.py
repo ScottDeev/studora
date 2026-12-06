@@ -2,8 +2,9 @@
 from pydantic import BaseModel, Field, ValidationError
 
 from app.core.config import get_settings
-from app.evaluation.generation_metrics import CITATION, answer_sentences
+from app.evaluation.generation_metrics import answer_sentences
 from app.llm.client import LLMClient, LLMResponse, Message
+from app.rag.citations import CITATION
 from app.rag.prompts import format_sources
 from app.rag.vector_store import SearchResult
 

@@ -47,3 +47,6 @@ def test_cost_from_tokens_and_prices():
 
 def test_cost_is_unknown_without_prices():
     assert estimate_cost(2381, 94, None, 0.50) is None
+
+def test_coverage_counts_grouped_and_wide_bracket_citations():
+    assert citation_coverage("Cells divide [1, 2]. Cristae fold\u30103\u3011. No source here.") == pytest.approx(2 / 3)

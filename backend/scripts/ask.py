@@ -34,7 +34,7 @@ if __name__ == "__main__":
     if answer.abstained:
         print(f"  (abstained: {answer.abstain_reason}, top score {top})")
     if answer.invalid_citations:
-        print(f"  (removed invalid citations: {answer.invalid_citations})")
+            print(f"  (citations that point to no source: {answer.invalid_citations})")
     if answer.llm:
         llm = answer.llm
         print(f"  ({llm.prompt_tokens} prompt [{llm.cached_prompt_tokens or 0} cached] + {llm.completion_tokens}"

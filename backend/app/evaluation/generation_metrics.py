@@ -1,9 +1,9 @@
 """Generation metrics that need no LLM: abstention outcomes, citation coverage and cost."""
 import re
 from typing import Literal
+from app.rag.citations import CITATION
 
 SENTENCE_OR_LINE = re.compile(r"(?<=[.!?])\s+|\n+")
-CITATION = re.compile(r"\[\d+\]")
 
 AbstentionOutcome = Literal["correct_abstention", "missed_abstention", "false_abstention", "answered"]
 
