@@ -4,6 +4,7 @@ version = "0.1.0"
 requires-python = ">=3.12"
 dependencies = [
     "chromadb>=1.5.9",
+    "fastapi[standard]>=0.165.2",
     "litellm>=1.112.2",
     "pydantic>=2.14.4",
     "pydantic-settings>=2.16.4",
