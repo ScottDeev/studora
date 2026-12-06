@@ -8,6 +8,7 @@ from app.api.chat import router as chat_router
 from app.api.health import router as health_router
 from app.api.courses import router as courses_router
 from app.api.conversations import router as conversations_router
+from app.api.documents import router as documents_router
 from app.core.config import get_settings
 
 API_PREFIX = "/api/v1"
@@ -31,6 +32,7 @@ def create_app() -> FastAPI:
     app.include_router(chat_router, prefix=API_PREFIX)
     app.include_router(courses_router, prefix=API_PREFIX)
     app.include_router(conversations_router, prefix=API_PREFIX)
+    app.include_router(documents_router, prefix=API_PREFIX)
     return app
 
 

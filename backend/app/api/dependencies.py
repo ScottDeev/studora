@@ -4,6 +4,9 @@ from typing import Annotated
 
 from fastapi import Depends
 
+from app.core.config import get_settings
+from app.repositories.documents import DocumentRepository, InMemoryDocumentRepository
+from app.storage import FileStorage, LocalFileStorage
 from app.llm.client import LLMClient
 from app.rag.search import DocumentSearch
 from app.repositories.courses import CourseRepository, InMemoryCourseRepository
@@ -29,10 +32,22 @@ def get_conversation_repository() -> ConversationRepository:
     """Where conversations and messages are stored. In memory for now, like courses."""
     return InMemoryConversationRepository()
 
+@lru_cache
+def get_document_repository() -> DocumentRepository:
+    """Where document records are stored. In memory for now, like courses."""
+    return InMemoryDocumentRepository()
+
+
+@lru_cache
+def get_file_storage() -> FileStorage:
+    """Where uploaded files are kept: a local folder now, Firebase Storage later."""
+    return LocalFileStorage(get_settings().upload_dir)
+
 DocumentSearchDep = Annotated[DocumentSearch, Depends(get_document_search)]
 LLMDep = Annotated[LLMClient, Depends(get_llm)]
 CourseRepositoryDep = Annotated[CourseRepository, Depends(get_course_repository)]
 ConversationRepositoryDep = Annotated[ConversationRepository, Depends(get_conversation_repository)]
-
+DocumentRepositoryDep = Annotated[DocumentRepository, Depends(get_document_repository)]
+FileStorageDep = Annotated[FileStorage, Depends(get_file_storage)]
 
 

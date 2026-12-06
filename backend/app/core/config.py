@@ -19,7 +19,7 @@ class Settings(BaseSettings):
     chroma_path: Path = BACKEND_DIR / "chroma_db"
     chroma_collection: str = "studora_documents"
     retrieval_top_k: int = 5
-    min_relevance_score: float = 0.5   # below this top score, abstain without calling the LLM (see EXPERIMENTS.md)
+    min_relevance_score: float = 0.5   # below this top score, the sources are withheld from the model (see EXPERIMENTS.md)
     llm_model: str = "ollama_chat/llama3.2:1b"
     llm_temperature: float = 0.1
     llm_max_tokens: int = 700
@@ -30,6 +30,8 @@ class Settings(BaseSettings):
     judge_model: str = "groq/openai/gpt-oss-120b"   # a different, larger model than the one being judged
     judge_reasoning_effort: str | None = "medium"
     judge_max_tokens: int = 2000                    # reasoning plus one verdict per sentence
+    upload_dir: Path = BACKEND_DIR / "data" / "uploads"   # local file storage until Firebase Storage
+    max_upload_mb: int = 20
     hf_token: SecretStr | None = None
     groq_api_key: SecretStr | None = None
 
