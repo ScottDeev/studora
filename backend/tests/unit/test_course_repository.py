@@ -1,0 +1,31 @@
+from app.repositories.courses import InMemoryCourseRepository
+
+
+def test_created_course_can_be_read_back_by_its_owner():
+    repository = InMemoryCourseRepository()
+    course = repository.create("alice", "Biology", "Cells")
+    assert repository.get("alice", course.id) == course
+    assert repository.list("alice") == [course]
+    assert course.created_at == course.updated_at
+
+
+def test_owners_never_see_each_others_courses():
+    repository = InMemoryCourseRepository()
+    course = repository.create("alice", "Biology")
+    assert repository.get("bob", course.id) is None
+    assert repository.list("bob") == []
+    assert repository.delete("bob", course.id) is False
+    assert repository.get("alice", course.id) == course
+
+
+def test_delete_removes_the_course():
+    repository = InMemoryCourseRepository()
+    course = repository.create("alice", "Biology")
+    assert repository.delete("alice", course.id) is True
+    assert repository.get("alice", course.id) is None
+    assert repository.delete("alice", course.id) is False
+
+
+def test_ids_are_unique():
+    repository = InMemoryCourseRepository()
+    assert repository.create("alice", "A").id != repository.create("alice", "B").id
