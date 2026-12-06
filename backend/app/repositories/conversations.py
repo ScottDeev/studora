@@ -61,6 +61,8 @@ class ConversationRepository(Protocol):
 
     def messages(self, owner_id: str, conversation_id: str) -> list[Message]: ...
 
+    def delete(self, owner_id: str, conversation_id: str) -> bool: ...
+
 
 class InMemoryConversationRepository:
     """Keeps conversations and messages in dicts: for tests and local development."""
@@ -106,3 +108,11 @@ class InMemoryConversationRepository:
         if self.get(owner_id, conversation_id) is None:
             return []
         return list(self.messages_by_conversation[conversation_id])
+
+    def delete(self, owner_id: str, conversation_id: str) -> bool:
+        """Delete the conversation and its messages; False if it isn't the owner's."""
+        if self.get(owner_id, conversation_id) is None:
+            return False
+        del self.conversations[conversation_id]
+        del self.messages_by_conversation[conversation_id]
+        return True

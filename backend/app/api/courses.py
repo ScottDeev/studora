@@ -5,10 +5,17 @@ from typing import Annotated
 from fastapi import APIRouter, HTTPException, status
 from pydantic import StringConstraints
 
-from app.api.dependencies import CourseRepositoryDep
+from app.api.dependencies import (
+    ConversationRepositoryDep,
+    CourseRepositoryDep,
+    DocumentRepositoryDep,
+    FileStorageDep,
+    VectorStoreDep,
+)
 from app.api.schemas import ApiModel, RequestModel, ResourceId
 from app.core.auth import CurrentUserDep
 from app.repositories.courses import Course
+from app.services.courses import delete_course
 
 router = APIRouter(prefix="/courses", tags=["courses"])
 
@@ -53,7 +60,17 @@ def get_course(course_id: ResourceId, user: CurrentUserDep, courses: CourseRepos
 
 
 @router.delete("/{course_id}", status_code=status.HTTP_204_NO_CONTENT)
-def delete_course(course_id: ResourceId, user: CurrentUserDep, courses: CourseRepositoryDep) -> None:
-    """Delete one of the caller's courses."""
-    if not courses.delete(user.id, course_id):
+def remove_course(
+    course_id: ResourceId,
+    user: CurrentUserDep,
+    courses: CourseRepositoryDep,
+    documents: DocumentRepositoryDep,
+    conversations: ConversationRepositoryDep,
+    storage: FileStorageDep,
+    store: VectorStoreDep,
+) -> None:
+    """Delete one of the caller's courses with its documents, their chunks and files, and its conversations."""
+    deleted = delete_course(user.id, course_id, courses=courses, documents=documents,
+                            conversations=conversations, storage=storage, store=store)
+    if not deleted:
         raise course_not_found()

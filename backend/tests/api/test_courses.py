@@ -1,20 +1,48 @@
 import pytest
 from fastapi.testclient import TestClient
 
-from app.api.dependencies import get_course_repository
+from app.api.dependencies import (
+    get_conversation_repository,
+    get_course_repository,
+    get_document_repository,
+    get_file_storage,
+    get_vector_store,
+)
 from app.main import create_app
+from app.repositories.conversations import InMemoryConversationRepository
 from app.repositories.courses import InMemoryCourseRepository
+from app.repositories.documents import InMemoryDocumentRepository, new_document
+from app.storage import LocalFileStorage
+from tests.fakes import FakeStore
 
 ALICE = {"Authorization": "Bearer dev:alice"}
 BOB = {"Authorization": "Bearer dev:bob"}
 
 
+class Stores:
+    """Empty stores for one test, so tests don't share courses and nothing touches real files or Chroma."""
+
+    def __init__(self, tmp_path):
+        self.courses = InMemoryCourseRepository()
+        self.documents = InMemoryDocumentRepository()
+        self.conversations = InMemoryConversationRepository()
+        self.storage = LocalFileStorage(tmp_path)
+        self.vectors = FakeStore()
+
+
 @pytest.fixture
-def client():
-    """A fresh app with its own empty course store, so tests don't share courses."""
+def stores(tmp_path):
+    return Stores(tmp_path)
+
+
+@pytest.fixture
+def client(stores):
     app = create_app()
-    repository = InMemoryCourseRepository()
-    app.dependency_overrides[get_course_repository] = lambda: repository
+    app.dependency_overrides[get_course_repository] = lambda: stores.courses
+    app.dependency_overrides[get_document_repository] = lambda: stores.documents
+    app.dependency_overrides[get_conversation_repository] = lambda: stores.conversations
+    app.dependency_overrides[get_file_storage] = lambda: stores.storage
+    app.dependency_overrides[get_vector_store] = lambda: stores.vectors
     return TestClient(app)
 
 
@@ -48,6 +76,15 @@ def test_delete_returns_204_then_the_course_is_gone(client):
     assert client.delete(f"/api/v1/courses/{course_id}", headers=ALICE).status_code == 204
     assert client.get(f"/api/v1/courses/{course_id}", headers=ALICE).status_code == 404
 
+def test_deleting_a_course_deletes_its_documents_and_conversations(client, stores):
+    course_id = create(client).json()["id"]
+    stores.documents.add(new_document("alice", course_id, "d1", "notes.pdf", 4))
+    stores.conversations.create("alice", course_id, "Chat")
+
+    assert client.delete(f"/api/v1/courses/{course_id}", headers=ALICE).status_code == 204
+
+    assert stores.documents.for_owner("alice") == []
+    assert stores.conversations.for_owner("alice") == []
 
 @pytest.mark.parametrize("body", [{"title": "  "}, {"title": "x" * 121}, {"title": "Bio", "ownerId": "bob"}])
 def test_invalid_courses_are_rejected(client, body):

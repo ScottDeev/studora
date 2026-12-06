@@ -34,6 +34,8 @@ class MessageOut(ApiModel):
 class ConversationDetail(ConversationOut):
     messages: list[MessageOut]
 
+def conversation_not_found() -> HTTPException:
+    return HTTPException(status.HTTP_404_NOT_FOUND, detail="Conversation not found")
 
 def message_out(message: Message) -> MessageOut:
     """A stored message as the frontend sees it: the text plus the checks it needs to render the answer again."""
@@ -63,6 +65,14 @@ def get_conversation(
     """One of the caller's conversations with all its messages, oldest first."""
     conversation = conversations.get(user.id, conversation_id)
     if conversation is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Conversation not found")
+        raise conversation_not_found()
     messages = [message_out(message) for message in conversations.messages(user.id, conversation_id)]
     return ConversationDetail(**conversation.model_dump(exclude={"owner_id"}), messages=messages)
+
+@router.delete("/{conversation_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_conversation(
+    conversation_id: ResourceId, user: CurrentUserDep, conversations: ConversationRepositoryDep
+) -> None:
+    """Delete one of the caller's conversations and all its messages."""
+    if not conversations.delete(user.id, conversation_id):
+        raise conversation_not_found()

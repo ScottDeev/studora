@@ -62,3 +62,10 @@ def test_another_users_conversation_is_404(client, repository):
 
 def test_conversations_need_a_token(client):
     assert client.get("/api/v1/conversations").status_code == 401
+
+def test_delete_returns_204_and_only_the_owner_can_delete(client, repository):
+    conversation = seed(repository)
+    url = f"/api/v1/conversations/{conversation.id}"
+    assert client.delete(url, headers=BOB).status_code == 404
+    assert client.delete(url, headers=ALICE).status_code == 204
+    assert client.get(url, headers=ALICE).status_code == 404
