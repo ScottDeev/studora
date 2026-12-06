@@ -12,6 +12,7 @@ class Settings(BaseSettings):
     """Every setting has a default for local development; environment variables override them."""
     environment: Literal["development", "test", "production"] = "development"
     frontend_url: str = "http://localhost:3000"
+    auth_mode: Literal["dev", "firebase"] = "dev"
     model_config = SettingsConfigDict(env_file=BACKEND_DIR / ".env", extra="ignore")
     embedding_model: str = "BAAI/bge-small-en-v1.5"
     embedding_query_instruction: str = "Represent this sentence for searching relevant passages: "

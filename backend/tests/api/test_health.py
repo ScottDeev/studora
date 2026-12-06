@@ -1,16 +1,8 @@
-import pytest
 from fastapi.testclient import TestClient
 
-from app.core.config import get_settings
 from app.main import create_app
 
 
-@pytest.fixture(autouse=True)
-def fresh_settings():
-    """Settings are cached; clear the cache around each test so environment changes take effect and don't leak."""
-    get_settings.cache_clear()
-    yield
-    get_settings.cache_clear()
 
 
 def test_health_is_ok():
@@ -32,5 +24,7 @@ def test_cors_allows_only_the_frontend(monkeypatch):
 
 
 def test_docs_are_hidden_in_production(monkeypatch):
+    # Production needs real auth, which doesn't exist yet; this test only checks the docs setting.
+    monkeypatch.setattr("app.main.check_auth_config", lambda settings: None)
     monkeypatch.setenv("ENVIRONMENT", "production")
     assert TestClient(create_app()).get("/docs").status_code == 404
