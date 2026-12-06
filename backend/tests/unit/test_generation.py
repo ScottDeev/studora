@@ -33,6 +33,7 @@ class FakeJudge:
 
     def complete(self, messages, response_format=None):
         self.calls += 1
+        self.last_messages = messages
         return LLMResponse(text=self.reply, model="fake-judge", prompt_tokens=500, completion_tokens=80,
                            latency_seconds=0.0, cost_usd=None)
 
@@ -52,14 +53,25 @@ def test_grounded_answer_is_judged_and_costed():
     assert result.cost_usd == pytest.approx((2000 * 0.17 + 100 * 0.36) / 1_000_000)
 
 
-def test_low_relevance_abstention_is_free_and_not_judged():
+def test_abstention_is_costed_but_not_judged():
     judge = FakeJudge(SUPPORTED)
-    answer = Answer(text="I couldn't find this in your course materials.", abstained=True,
-                    abstain_reason="low_relevance", top_score=0.44, sources=SOURCES)
+    text = "I couldn't find this in your course materials."
+    answer = Answer(text=text, abstained=True, abstain_reason="low_relevance", top_score=0.44, sources=[],
+                    llm=llm_response(text))
     result = evaluate_answer(make_question("unanswerable"), answer, judge, 0.17, 0.36)
     assert result.outcome == "correct_abstention"
-    assert (result.cost_usd, result.prompt_tokens) == (0.0, 0)
+    assert result.prompt_tokens == 2000
     assert judge.calls == 0
+
+
+def test_only_the_part_from_the_sources_is_judged():
+    text = "Mitochondria make ATP [1]. The sources don't say how.\n\nFrom general knowledge: through respiration."
+    answer = Answer(text=text, general_knowledge=True, top_score=0.8, sources=SOURCES, llm=llm_response(text))
+    judge = FakeJudge(SUPPORTED)
+    result = evaluate_answer(make_question(), answer, judge, 0.17, 0.36)
+    assert result.general_knowledge
+    assert result.citation_coverage == 0.5
+    assert "general knowledge" not in judge.last_messages[1]["content"]
 
 
 def test_judge_failure_is_recorded_not_raised():

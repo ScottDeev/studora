@@ -6,7 +6,6 @@ from fastapi.testclient import TestClient
 from app.api.dependencies import get_document_search, get_llm
 from app.llm.client import LLMResponse
 from app.main import create_app
-from app.rag.prompts import NOT_FOUND
 from app.rag.vector_store import SearchResult
 
 AUTH = {"Authorization": "Bearer dev:alice"}
@@ -81,7 +80,8 @@ def test_streams_tokens_then_sources_then_done():
         {"number": 1, "documentId": "bio", "documentName": "bio.pdf", "pageStart": 11, "pageEnd": 11},
     ]}
     assert events[-1][1] == {
-        "conversationId": "c1", "abstained": False, "abstainReason": None, "invalidCitations": [7],
+        "conversationId": "c1", "abstained": False, "abstainReason": None, "generalKnowledge": False,
+        "invalidCitations": [7],
     }
 
 
@@ -121,12 +121,12 @@ def test_a_failure_mid_stream_ends_with_a_generic_error():
     assert "secret detail" not in response.text
 
 
-def test_low_relevance_abstains_without_calling_the_model():
-    llm = FakeLLM("unused")
+def test_a_greeting_gets_a_reply_with_no_sources():
+    llm = FakeLLM("Hello! Ask me about your course materials.")
     weak = SOURCE.model_copy(update={"score": 0.2})
     events = read_events(client_with(FakeSearch([weak]), llm).post(
-        "/api/v1/chat/stream", headers=AUTH, json={"message": "Who won the World Cup?"},
+        "/api/v1/chat/stream", headers=AUTH, json={"message": "Hi"},
     ))
-    assert events[0] == ("token", {"content": NOT_FOUND})
-    assert events[-1][1]["abstainReason"] == "low_relevance"
-    assert not llm.called
+    assert "".join(data["content"] for name, data in events if name == "token") == llm.reply
+    assert events[-2] == ("sources", {"sources": []})
+    assert events[-1][1]["abstained"] is False

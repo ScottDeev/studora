@@ -8,7 +8,7 @@ from pydantic import BaseModel
 from app.core.config import get_settings
 from app.llm.client import LLMClient, LLMResponse
 from app.rag.citations import cited_numbers
-from app.rag.prompts import NOT_FOUND, build_messages
+from app.rag.prompts import GENERAL_KNOWLEDGE, NOT_FOUND, build_messages
 from app.rag.vector_store import Retriever, SearchResult
 
 CURLY_APOSTROPHE = "\u2019"
@@ -34,6 +34,10 @@ class Answer(BaseModel):
     citations: list[Citation] = []
     abstained: bool = False
     abstain_reason: AbstainReason | None = None
+    """The model's reply exactly as written, annotated with its checked citations, abstention and general knowledge."""
+    ...
+    abstain_reason: AbstainReason | None = None
+    general_knowledge: bool = False          # the reply has a labelled general-knowledge part
     invalid_citations: list[int] = []
     top_score: float | None
     sources: list[SearchResult]
@@ -44,6 +48,10 @@ def is_abstention(text: str) -> bool:
     """True if the reply contains the abstention sentence, ignoring case and curly apostrophes."""
     return NOT_FOUND.lower() in text.replace(CURLY_APOSTROPHE, "'").lower()
 
+def split_general_knowledge(text: str) -> tuple[str, str]:
+    """Split a reply at the general-knowledge label: (the part from the sources, the labelled part or "")."""
+    start = text.lower().find(GENERAL_KNOWLEDGE.lower())
+    return (text, "") if start == -1 else (text[:start].rstrip(), text[start:])
 
 def check_citations(text: str, sources: list[SearchResult]) -> tuple[list[Citation], list[int]]:
     """Resolve each cited number to its source, and list the numbers that point to no source. The text is not changed."""
@@ -68,27 +76,26 @@ def best_score(sources: list[SearchResult]) -> float | None:
     return sources[0].score if sources else None
 
 
-def low_relevance_answer(sources: list[SearchResult], min_score: float) -> Answer | None:
-    """Studora's own abstention when nothing retrieved is relevant enough; None when it's worth asking the model."""
-    top_score = best_score(sources)
-    if top_score is None or top_score < min_score:
-        return Answer(
-            text=NOT_FOUND, abstained=True, abstain_reason="low_relevance", top_score=top_score, sources=sources
-        )
-    return None
+
+def relevant_sources(retrieved: list[SearchResult], min_score: float) -> list[SearchResult]:
+    """The retrieved sources if the best one clears the floor, otherwise none: weak matches are never shown to the model."""
+    top_score = best_score(retrieved)
+    return retrieved if top_score is not None and top_score >= min_score else []
 
 
-def grounded_answer(response: LLMResponse, sources: list[SearchResult]) -> Answer:
-    """The model's reply as written, annotated: did it abstain, which citations resolve, which point nowhere."""
+def build_answer(response: LLMResponse, sources: list[SearchResult], top_score: float | None) -> Answer:
+    """The model's reply as written, annotated: citations checked against the sources it was shown, abstention, labels."""
     citations, invalid = check_citations(response.text, sources)
     abstained = is_abstention(response.text)
+    reason = ("not_in_sources" if sources else "low_relevance") if abstained else None
     return Answer(
         text=response.text,
         citations=citations,
         invalid_citations=invalid,
         abstained=abstained,
-        abstain_reason="not_in_sources" if abstained else None,
-        top_score=best_score(sources),
+        abstain_reason=reason,
+        general_knowledge=bool(split_general_knowledge(response.text)[1]),
+        top_score=top_score,
         sources=sources,
         llm=response,
     )
@@ -101,12 +108,12 @@ def answer_question(
     k: int | None = None,
     min_score: float | None = None,
 ) -> Answer:
-    """Retrieve, abstain early if nothing is relevant, otherwise generate an answer and check its citations."""
+    """Retrieve, keep the sources only if they're relevant, and let the model reply with or without them."""
     k, min_score = retrieval_limits(k, min_score)
-    sources = retrieve(question, k)
-    if (abstention := low_relevance_answer(sources, min_score)) is not None:
-        return abstention
-    return grounded_answer(llm.complete(build_messages(question, sources)), sources)
+    retrieved = retrieve(question, k)
+    sources = relevant_sources(retrieved, min_score)
+    response = llm.complete(build_messages(question, sources))
+    return build_answer(response, sources, best_score(retrieved))
 
 
 async def stream_answer(
@@ -118,10 +125,7 @@ async def stream_answer(
 ) -> AsyncIterator[str | Answer]:
     """Like answer_question, but yields the model's text exactly as it arrives, then the annotated Answer."""
     k, min_score = retrieval_limits(k, min_score)
-    sources = await asyncio.to_thread(retrieve, question, k)     # embedding and search block: keep them off the event loop
-    if (abstention := low_relevance_answer(sources, min_score)) is not None:
-        yield abstention.text
-        yield abstention
-        return
+    retrieved = await asyncio.to_thread(retrieve, question, k)     # embedding and search block: keep them off the event loop
+    sources = relevant_sources(retrieved, min_score)
     async for part in llm.stream(build_messages(question, sources)):
-        yield grounded_answer(part, sources) if isinstance(part, LLMResponse) else part
+        yield build_answer(part, sources, best_score(retrieved)) if isinstance(part, LLMResponse) else part

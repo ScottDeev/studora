@@ -15,7 +15,7 @@ from app.evaluation.generation_metrics import (
 )
 from app.evaluation.judge import FaithfulnessResult, JudgeError, judge_faithfulness
 from app.llm.client import LLMClient
-from app.rag.answering import AbstainReason, Answer
+from app.rag.answering import AbstainReason, Answer, split_general_knowledge
 
 
 class GenerationResult(BaseModel):
@@ -27,6 +27,7 @@ class GenerationResult(BaseModel):
     abstain_reason: AbstainReason | None
     top_score: float | None
     answer: str
+    general_knowledge: bool = False          # older result files predate this field
     citation_count: int
     invalid_citations: list[int]
     citation_coverage: float | None
@@ -63,17 +64,21 @@ def evaluate_answer(
     input_price: float | None,
     output_price: float | None,
 ) -> GenerationResult:
-    """Classify the outcome, judge faithfulness if the model answered, and cost the call."""
+    """Classify the outcome, judge the source-based part if the model answered, and cost the call.
+
+    A labelled general-knowledge part isn't claimed to come from the sources, so it isn't judged against them.
+    """
     coverage = faithfulness = judge_error = None
-    if not answer.abstained:
-        coverage = citation_coverage(answer.text)
+    from_sources, _ = split_general_knowledge(answer.text)
+    if not answer.abstained and from_sources:
+        coverage = citation_coverage(from_sources)
         try:
-            faithfulness = judge_faithfulness(answer.text, answer.sources, judge)
+            faithfulness = judge_faithfulness(from_sources, answer.sources, judge)
         except JudgeError as error:
             judge_error = str(error)
 
     llm = answer.llm
-    if llm is None:                        # abstained on low relevance: no LLM call, nothing spent
+    if llm is None:                        # no model call recorded: nothing spent
         tokens, latency, cost = (0, 0, 0), 0.0, 0.0
     else:
         tokens = (llm.prompt_tokens or 0, llm.completion_tokens or 0, llm.reasoning_tokens or 0)
@@ -87,6 +92,7 @@ def evaluate_answer(
         abstain_reason=answer.abstain_reason,
         top_score=answer.top_score,
         answer=answer.text,
+        general_knowledge=answer.general_knowledge,
         citation_count=len(answer.citations),
         invalid_citations=answer.invalid_citations,
         citation_coverage=coverage,

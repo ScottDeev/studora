@@ -1,4 +1,6 @@
-from app.rag.prompts import NOT_FOUND, SYSTEM_PROMPT, build_messages, format_sources, page_label
+from app.rag.prompts import (
+    GENERAL_KNOWLEDGE, NO_SOURCES, NOT_FOUND, SYSTEM_PROMPT, build_messages, format_sources, page_label,
+)
 from app.rag.vector_store import SearchResult
 
 
@@ -19,13 +21,19 @@ def test_sources_are_numbered_in_rank_order_with_document_and_pages():
     assert sources == "[1] bio.pdf, p. 11\nMitochondria make ATP.\n\n[2] bio.pdf, pp. 5-6\nCells are small."
 
 
-def test_messages_put_rules_in_system_and_question_after_sources():
+def test_messages_put_rules_in_system_and_the_message_after_sources():
     system, user = build_messages("What makes ATP?", [make_result("Mitochondria make ATP.", 11, 11)])
     assert system == {"role": "system", "content": SYSTEM_PROMPT}
     assert user["role"] == "user"
-    assert user["content"].index("</sources>") < user["content"].index("Question: What makes ATP?")
-    assert user["content"].endswith("Question: What makes ATP?")
+    assert user["content"].index("</sources>") < user["content"].index("Student: What makes ATP?")
+    assert user["content"].endswith("Student: What makes ATP?")
 
 
-def test_system_prompt_states_the_exact_abstention_sentence():
+def test_without_sources_the_model_is_told_none_were_found():
+    _, user = build_messages("Hi", [])
+    assert user["content"] == f"<sources>\n{NO_SOURCES}\n</sources>\n\nStudent: Hi"
+
+
+def test_system_prompt_states_the_exact_abstention_sentence_and_label():
     assert NOT_FOUND in SYSTEM_PROMPT
+    assert f'"{GENERAL_KNOWLEDGE}"' in SYSTEM_PROMPT

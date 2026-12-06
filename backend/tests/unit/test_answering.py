@@ -1,6 +1,8 @@
 import asyncio
 
-from app.rag.answering import NOT_FOUND, answer_question, check_citations, is_abstention, stream_answer
+from app.rag.answering import (
+    NOT_FOUND, answer_question, check_citations, is_abstention, split_general_knowledge, stream_answer,
+)
 from app.rag.vector_store import SearchResult
 from app.llm.client import LLMResponse
 from app.rag.answering import NOT_FOUND, answer_question, is_abstention
@@ -51,20 +53,35 @@ def test_abstention_detection_ignores_case_and_curly_apostrophes():
     assert not is_abstention("Mitochondria make ATP [1].")
 
 
-def test_low_relevance_abstains_without_calling_the_llm():
-    llm = FakeLLM("should not be used")
-    answer = answer_question("Who won the World Cup?", retriever_returning([make_source("x", 0.4, 1, 0)]), llm,
-                             k=5, min_score=0.5)
+def test_weak_sources_are_withheld_and_the_model_replies_without_them():
+    llm = FakeLLM("Hello! Ask me anything about your course materials.")
+    answer = answer_question("Hi", retriever_returning([make_source("x", 0.4, 1, 0)]), llm, k=5, min_score=0.5)
+    assert "<sources>\nNo relevant passages" in llm.calls[0][1]["content"]
+    assert answer.sources == []
+    assert answer.top_score == 0.4
+    assert not answer.abstained
+    assert answer.text == llm.reply
+
+
+def test_abstaining_without_sources_is_low_relevance():
+    answer = answer_question("Anything?", retriever_returning([]), FakeLLM(NOT_FOUND), k=5, min_score=0.5)
     assert answer.abstained and answer.abstain_reason == "low_relevance"
-    assert answer.text == NOT_FOUND
-    assert llm.calls == []
-    assert answer.llm is None
-
-
-def test_no_results_counts_as_low_relevance():
-    answer = answer_question("Anything?", retriever_returning([]), FakeLLM("unused"), k=5, min_score=0.5)
-    assert answer.abstain_reason == "low_relevance"
     assert answer.top_score is None
+
+
+def test_citations_without_sources_are_all_invalid():
+    answer = answer_question("Hi", retriever_returning([]), FakeLLM("Hello [1]."), k=5, min_score=0.5)
+    assert answer.citations == []
+    assert answer.invalid_citations == [1]
+
+
+def test_labelled_general_knowledge_is_flagged_and_split_off():
+    reply = f"{NOT_FOUND}\n\nfrom general knowledge: meiosis halves the chromosome number."
+    answer = answer_question("What happens in meiosis?", retriever_returning(SOURCES), FakeLLM(reply), k=5, min_score=0.5)
+    assert answer.abstained and answer.general_knowledge
+    assert answer.text == reply
+    assert split_general_knowledge(reply) == (NOT_FOUND, "from general knowledge: meiosis halves the chromosome number.")
+    assert split_general_knowledge("Mitochondria make ATP [1].") == ("Mitochondria make ATP [1].", "")
 
 
 def test_model_abstention_is_flagged_and_its_reply_kept_as_written():
@@ -114,10 +131,10 @@ def test_stream_sends_the_reply_exactly_as_written_then_the_annotated_answer():
     assert answer.invalid_citations == [7]
 
 
-def test_stream_abstains_on_low_relevance_without_calling_the_llm():
-    llm = FakeLLM("should not be used")
-    parts = collect(stream_answer("Who won the World Cup?", retriever_returning([make_source("x", 0.4, 1, 0)]), llm,
-                                  k=5, min_score=0.5))
-    assert parts[0] == NOT_FOUND
-    assert parts[-1].abstain_reason == "low_relevance"
-    assert llm.calls == []
+def test_stream_replies_without_weak_sources():
+    llm = FakeLLM("Hello! Ask me about your course materials.")
+    *pieces, answer = collect(stream_answer("Hi", retriever_returning([make_source("x", 0.4, 1, 0)]), llm,
+                                            k=5, min_score=0.5))
+    assert "".join(pieces) == llm.reply
+    assert answer.sources == []
+    assert not answer.abstained

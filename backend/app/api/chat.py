@@ -43,6 +43,7 @@ class Sources(ApiModel):
 class Done(ApiModel):
     conversation_id: str | None
     abstained: bool
+    general_knowledge: bool
     abstain_reason: AbstainReason | None
     invalid_citations: list[int]
 
@@ -58,6 +59,7 @@ def final_events(answer: Answer, conversation_id: str | None) -> list[ServerSent
         conversation_id=conversation_id,
         abstained=answer.abstained,
         abstain_reason=answer.abstain_reason,
+        general_knowledge=answer.general_knowledge,
         invalid_citations=answer.invalid_citations,
     )
     return [ServerSentEvent(event="sources", data=Sources(sources=sources)), ServerSentEvent(event="done", data=done)]
