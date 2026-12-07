@@ -117,4 +117,4 @@ Results: `results/20261207T080015Z_cite-every-sentence.json` (commit 1a3a57a), a
   them. gpt-oss-20b (reasoning low) follows the citation rule unreliably; rewording the rule barely moves it.
 - Kept the change. Citation reliability becomes an acceptance check for model routing (reasoning medium, a one-shot
   cited example, OpenAI comparison; several runs each). Frontend shows the retrieved sources even for uncited answers.
-- Small talk after the change: N/4 plain replies (conversation eval).
+- Small talk after the change: 4/4 plain replies (conversation eval).
