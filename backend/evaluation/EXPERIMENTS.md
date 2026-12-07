@@ -106,3 +106,15 @@ not re-run (judge and prompt unchanged since 12/12).
   from a global rule into one branch of "How to reply", where it reads as optional.
 - A judge reply that Groq rejected as invalid JSON crashed the first attempt at this run on q23; such replies are now
   recorded as judge errors (0 in this run).
+
+## 2026-12-07 · Citing as a global rule again
+
+Results: `results/20261207T080015Z_cite-every-sentence.json` (commit 1a3a57a), against v3.
+
+- Citation coverage 0.51 → 0.55 and uncited answers 7 → 4 (q02, q08, q12, q14): a partial recovery, not v2's 0.65 and 1.
+  Faithfulness 0.92, outcomes unchanged.
+- The uncited set moved: q02 and q08, one-line factual answers cited in v3, lost their citations; q15, q22, q23 gained
+  them. gpt-oss-20b (reasoning low) follows the citation rule unreliably; rewording the rule barely moves it.
+- Kept the change. Citation reliability becomes an acceptance check for model routing (reasoning medium, a one-shot
+  cited example, OpenAI comparison; several runs each). Frontend shows the retrieved sources even for uncited answers.
+- Small talk after the change: N/4 plain replies (conversation eval).
