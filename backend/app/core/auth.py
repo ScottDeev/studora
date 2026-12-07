@@ -1,7 +1,12 @@
 """Who is making this request: verify the bearer token and return the user. Every owner-scoped endpoint depends on this."""
 import re
+from collections.abc import Callable
+from functools import lru_cache
 from typing import Annotated, Literal, Protocol
 
+import firebase_admin
+from fastapi import Depends, HTTPException, status
+from firebase_admin import auth, credentials
 from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel
@@ -42,16 +47,47 @@ class DevTokenVerifier:
         return CurrentUser(id=user_id, tier=tier or "free")
 
 
+class FirebaseTokenVerifier:
+    """Accepts Firebase ID tokens: the Admin SDK checks the signature, expiry, issuer and that it's for our project."""
+
+    def __init__(self, app: firebase_admin.App, verify_id_token: Callable[..., dict] = auth.verify_id_token):
+        self.app = app
+        self.verify_id_token = verify_id_token      # swappable so tests never need a real token or network
+
+    def verify(self, token: str) -> CurrentUser:
+        try:
+            claims = self.verify_id_token(token, app=self.app)
+        except (auth.InvalidIdTokenError, ValueError) as error:   # expired and revoked tokens are subclasses
+            raise InvalidTokenError("invalid Firebase ID token") from error
+        user_id = claims.get("uid", "")
+        if not USER_ID.match(user_id):              # it becomes owner_id and part of storage paths
+            raise InvalidTokenError("unexpected uid format")
+        return CurrentUser(id=user_id)              # tier stays free until it's read from Firestore, never from the token
+
+
 def check_auth_config(settings: Settings) -> None:
     """Refuse unsafe or unfinished auth setups at startup, before any request is served."""
     if settings.auth_mode == "dev" and settings.environment == "production":
         raise RuntimeError("AUTH_MODE=dev is not allowed when ENVIRONMENT=production")
     if settings.auth_mode == "firebase":
-        raise RuntimeError("AUTH_MODE=firebase is not implemented yet")
+        if not settings.firebase_project_id or settings.firebase_credentials_path is None:
+            raise RuntimeError("AUTH_MODE=firebase needs FIREBASE_PROJECT_ID and FIREBASE_CREDENTIALS_PATH")
+        if not settings.firebase_credentials_path.is_file():
+            raise RuntimeError("FIREBASE_CREDENTIALS_PATH does not point to a file")
+
+
+@lru_cache
+def get_firebase_app() -> firebase_admin.App:
+    """Initialise the Admin SDK once per process, from the service-account file."""
+    settings = get_settings()
+    credential = credentials.Certificate(settings.firebase_credentials_path)
+    return firebase_admin.initialize_app(credential, {"projectId": settings.firebase_project_id}, name="studora")
 
 
 def get_token_verifier() -> TokenVerifier:
     """The verifier for the configured auth mode (check_auth_config has already ruled out bad setups)."""
+    if get_settings().auth_mode == "firebase":
+        return FirebaseTokenVerifier(get_firebase_app())
     return DevTokenVerifier()
 
 

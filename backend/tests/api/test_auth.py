@@ -2,6 +2,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.main import create_app
+from app.core.auth import FirebaseTokenVerifier, get_token_verifier
 
 
 def get_me(token: str | None):
@@ -35,3 +36,12 @@ def test_dev_auth_refuses_to_start_in_production(monkeypatch):
     monkeypatch.setenv("AUTH_MODE", "dev")
     with pytest.raises(RuntimeError, match="not allowed"):
         create_app()
+
+def test_a_firebase_verified_user_reaches_the_endpoint():
+
+    app = create_app()
+    app.dependency_overrides[get_token_verifier] = lambda: FirebaseTokenVerifier(
+        app=None, verify_id_token=lambda token, app: {"uid": "firebaseUid123"}
+    )
+    response = TestClient(app).get("/api/v1/me", headers={"Authorization": "Bearer any-token"})
+    assert response.json() == {"id": "firebaseUid123", "tier": "free"}
