@@ -1,3 +1,4 @@
+import litellm
 import pytest
 
 from app.evaluation.judge import (
@@ -82,15 +83,19 @@ def test_empty_answer_is_not_judged():
     assert judge.formats == []
 
 class ScriptedJudge:
-    """Returns the given replies in order and records the messages of every call."""
+    """Returns the given replies in order (raising any that are errors) and records the messages of every call."""
 
     def __init__(self, replies: list[str]):
         self.replies = list(replies)
         self.calls = []
 
+
     def complete(self, messages, response_format=None):
         self.calls.append(messages)
-        return LLMResponse(text=self.replies.pop(0), model="fake-judge", prompt_tokens=500,
+        reply = self.replies.pop(0)
+        if isinstance(reply, Exception):
+            raise reply
+        return LLMResponse(text=reply, model="fake-judge", prompt_tokens=500,
                            completion_tokens=80, latency_seconds=0.0, cost_usd=None)
 
 
@@ -106,3 +111,29 @@ def test_malformed_reply_is_retried_with_a_correction():
     retry = judge.calls[1]
     assert retry[2] == {"role": "assistant", "content": too_few}
     assert "S1-S2" in retry[3]["content"]
+
+def json_rejected() -> litellm.BadRequestError:
+    return litellm.BadRequestError(message="GroqException - Failed to validate JSON. json_validate_failed",
+                                   model="groq/judge", llm_provider="groq")
+
+
+def test_a_reply_the_provider_rejects_as_invalid_json_is_asked_again():
+    valid = JudgeVerdicts(verdicts=[verdict(1, True, True)]).model_dump_json()
+    judge = ScriptedJudge([json_rejected(), valid])
+
+    result = judge_faithfulness("Mitochondria make ATP [1].", SOURCES, judge)
+
+    assert result.faithfulness == 1.0
+    assert judge.calls[0] == judge.calls[1]          # nothing to correct, so the same request again
+
+
+def test_repeated_json_rejections_become_a_judge_error_not_a_crash():
+    judge = ScriptedJudge([json_rejected(), json_rejected()])
+    with pytest.raises(JudgeError, match="invalid JSON"):
+        judge_faithfulness("Mitochondria make ATP [1].", SOURCES, judge)
+
+
+def test_other_bad_requests_still_stop_the_run():
+    wrong_model = litellm.BadRequestError(message="model not found", model="groq/judge", llm_provider="groq")
+    with pytest.raises(litellm.BadRequestError):
+        judge_faithfulness("Mitochondria make ATP [1].", SOURCES, ScriptedJudge([wrong_model]))

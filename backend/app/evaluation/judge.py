@@ -1,4 +1,5 @@
 """Faithfulness judge: an LLM checks each answer sentence against the sources it was given."""
+import litellm
 from pydantic import BaseModel, Field, ValidationError
 
 from app.core.config import get_settings
@@ -17,6 +18,7 @@ For every answer sentence, decide:
 Write the reason before the verdicts. Judge every sentence, in order, exactly once."""
 
 JUDGE_ATTEMPTS = 2    # the second attempt shows the judge its rejected reply and what was wrong with it
+JSON_REJECTED = "json_validate_failed"   # Groq's error code when the reply didn't match the enforced schema
 
 class SentenceVerdict(BaseModel):
     """The judge's verdict on one answer sentence. Field order matters: the reason comes before the verdicts."""
@@ -100,7 +102,14 @@ def judge_faithfulness(answer_text: str, sources: list[SearchResult], llm: LLMCl
         return None
     messages = build_judge_messages(sentences, sources)
     for attempt in range(1, JUDGE_ATTEMPTS + 1):
-        response = llm.complete(messages, response_format=JudgeVerdicts)
+        try:
+            response = llm.complete(messages, response_format=JudgeVerdicts)
+        except litellm.BadRequestError as error:
+            if JSON_REJECTED not in str(error):
+                raise
+            problem = "the provider rejected the reply as invalid JSON (often a reply cut off by the token limit)"
+            continue
+        
         try:
             verdicts = JudgeVerdicts.model_validate_json(response.text).verdicts
             return score_verdicts(sentences, verdicts).model_copy(update={"judge": response})
