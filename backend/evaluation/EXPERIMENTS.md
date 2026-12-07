@@ -92,3 +92,17 @@ follow-ups 0.69 → 0.92 (6/6 rewritten); topic switches 1.00 → 1.00 (1/4 rewr
 - a01: the rewriter assumed the mitochondrion's membrane (wrong); no cost on this one-document index.
 - A trial run that accidentally used llama3.2:1b produced answers instead of rewrites, and passed only 2/4 small-talk cases. Rewriting depends heavily on the model: the free-tier model must pass this eval before it ships.
 - One run, 12 retrieval cases: differences below about 0.1 are noise.
+
+## 2026-12-07 · Generation baseline v3 (after 8a: small talk and labelled general knowledge)
+
+Results: `results/20261207T073256Z_generation-baseline-v3.json` (commit ea642e1). Same config as v2; judge calibration
+not re-run (judge and prompt unchanged since 12/12).
+
+- Outcomes unchanged: 3 correct abstentions, 1 false abstention (q13), 23 answered. All 4 abstentions now add a
+  labelled general-knowledge paragraph.
+- Faithfulness 0.87 → 0.90 and citation precision 0.95 → 1.00: within noise.
+- **Citation coverage fell 0.65 → 0.51** (conceptual 0.46 → 0.17, synthesis 0.56 → 0.13), and **7 of 23 answers cite
+  nothing** (v2: 1). The facts are still faithful but have no sources. Likely cause: 8a moved "cite each sentence"
+  from a global rule into one branch of "How to reply", where it reads as optional.
+- A judge reply that Groq rejected as invalid JSON crashed the first attempt at this run on q23; such replies are now
+  recorded as judge errors (0 in this run).
