@@ -1,16 +1,24 @@
-from app.repositories.courses import InMemoryCourseRepository
+import pytest
+
+from app.repositories.courses import FirestoreCourseRepository, InMemoryCourseRepository
 
 
-def test_created_course_can_be_read_back_by_its_owner():
-    repository = InMemoryCourseRepository()
+@pytest.fixture(params=["memory", pytest.param("firestore", marks=pytest.mark.integration)])
+def repository(request):
+    """Every test runs against both implementations: they must behave the same."""
+    if request.param == "memory":
+        return InMemoryCourseRepository()
+    return FirestoreCourseRepository(request.getfixturevalue("firestore_client"))
+
+
+def test_created_course_can_be_read_back_by_its_owner(repository):
     course = repository.create("alice", "Biology", "Cells")
     assert repository.get("alice", course.id) == course
     assert repository.for_owner("alice") == [course]
     assert course.created_at == course.updated_at
 
 
-def test_owners_never_see_each_others_courses():
-    repository = InMemoryCourseRepository()
+def test_owners_never_see_each_others_courses(repository):
     course = repository.create("alice", "Biology")
     assert repository.get("bob", course.id) is None
     assert repository.for_owner("bob") == []
@@ -18,14 +26,16 @@ def test_owners_never_see_each_others_courses():
     assert repository.get("alice", course.id) == course
 
 
-def test_delete_removes_the_course():
-    repository = InMemoryCourseRepository()
+def test_delete_removes_the_course(repository):
     course = repository.create("alice", "Biology")
     assert repository.delete("alice", course.id) is True
     assert repository.get("alice", course.id) is None
     assert repository.delete("alice", course.id) is False
 
 
-def test_ids_are_unique():
-    repository = InMemoryCourseRepository()
+def test_ids_are_unique(repository):
     assert repository.create("alice", "A").id != repository.create("alice", "B").id
+
+
+def test_a_missing_course_is_none(repository):
+    assert repository.get("alice", "no-such-course") is None

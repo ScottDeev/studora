@@ -1,17 +1,16 @@
 """Who is making this request: verify the bearer token and return the user. Every owner-scoped endpoint depends on this."""
 import re
 from collections.abc import Callable
-from functools import lru_cache
 from typing import Annotated, Literal, Protocol
 
 import firebase_admin
 from fastapi import Depends, HTTPException, status
-from firebase_admin import auth, credentials
-from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from firebase_admin import auth
 from pydantic import BaseModel
 
 from app.core.config import Settings, get_settings
+from app.core.firebase import get_firebase_app
 
 Tier = Literal["free", "premium"]
 DEV_TOKEN_PREFIX = "dev:"
@@ -75,13 +74,6 @@ def check_auth_config(settings: Settings) -> None:
         if not settings.firebase_credentials_path.is_file():
             raise RuntimeError("FIREBASE_CREDENTIALS_PATH does not point to a file")
 
-
-@lru_cache
-def get_firebase_app() -> firebase_admin.App:
-    """Initialise the Admin SDK once per process, from the service-account file."""
-    settings = get_settings()
-    credential = credentials.Certificate(settings.firebase_credentials_path)
-    return firebase_admin.initialize_app(credential, {"projectId": settings.firebase_project_id}, name="studora")
 
 
 def get_token_verifier() -> TokenVerifier:
