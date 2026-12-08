@@ -1,8 +1,12 @@
 """Documents: an uploaded PDF's record, the storage interface, and an in-memory backend."""
 from datetime import UTC, datetime
 from typing import Literal, Protocol
-
+from google.api_core.exceptions import NotFound
+from google.cloud.firestore import Client
+from google.cloud.firestore_v1.base_query import FieldFilter
 from pydantic import BaseModel
+
+from app.repositories.fields import from_fields, to_fields
 
 ProcessingStatus = Literal["pending", "processing", "completed", "failed"]
 
@@ -72,6 +76,45 @@ class InMemoryDocumentRepository:
         del self.documents[document_id]
         return True
 
+class FirestoreDocumentRepository:
+    """Document records in the Firestore `documents` collection. Every method checks ownerId."""
+
+    def __init__(self, client: Client):
+        self.documents = client.collection("documents")
+
+    def add(self, document: Document) -> Document:
+        self.documents.document(document.id).set(to_fields(document))
+        return document
+
+    def get(self, owner_id: str, document_id: str) -> Document | None:
+        snapshot = self.documents.document(document_id).get()
+        if not snapshot.exists:
+            return None
+        document = from_fields(Document, snapshot.id, snapshot.to_dict())
+        return document if document.owner_id == owner_id else None
+
+    def for_owner(self, owner_id: str, course_id: str | None = None) -> list[Document]:
+        """The owner's documents, oldest first; only one course's if course_id is given."""
+        query = self.documents.where(filter=FieldFilter("ownerId", "==", owner_id))
+        if course_id is not None:
+            query = query.where(filter=FieldFilter("courseId", "==", course_id))
+        documents = [from_fields(Document, snapshot.id, snapshot.to_dict()) for snapshot in query.stream()]
+        return sorted(documents, key=lambda document: document.created_at)
+
+    def update(self, document: Document) -> bool:
+        if self.get(document.owner_id, document.id) is None:
+            return False
+        try:
+            self.documents.document(document.id).update(to_fields(document))   # fails if it was deleted meanwhile
+        except NotFound:
+            return False
+        return True
+
+    def delete(self, owner_id: str, document_id: str) -> bool:
+        if self.get(owner_id, document_id) is None:
+            return False
+        self.documents.document(document_id).delete()
+        return True
 
 def new_document(owner_id: str, course_id: str, document_id: str, file_name: str, file_size: int) -> Document:
     """A pending document record, with its file stored at a path the backend chooses."""
