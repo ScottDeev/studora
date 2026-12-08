@@ -9,7 +9,7 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from firebase_admin import auth
 from pydantic import BaseModel
 
-from app.core.config import Settings, get_settings
+from app.core.config import get_settings
 from app.core.firebase import get_firebase_app
 
 Tier = Literal["free", "premium"]
@@ -64,20 +64,9 @@ class FirebaseTokenVerifier:
         return CurrentUser(id=user_id)              # tier stays free until it's read from Firestore, never from the token
 
 
-def check_auth_config(settings: Settings) -> None:
-    """Refuse unsafe or unfinished auth setups at startup, before any request is served."""
-    if settings.auth_mode == "dev" and settings.environment == "production":
-        raise RuntimeError("AUTH_MODE=dev is not allowed when ENVIRONMENT=production")
-    if settings.auth_mode == "firebase":
-        if not settings.firebase_project_id or settings.firebase_credentials_path is None:
-            raise RuntimeError("AUTH_MODE=firebase needs FIREBASE_PROJECT_ID and FIREBASE_CREDENTIALS_PATH")
-        if not settings.firebase_credentials_path.is_file():
-            raise RuntimeError("FIREBASE_CREDENTIALS_PATH does not point to a file")
-
-
 
 def get_token_verifier() -> TokenVerifier:
-    """The verifier for the configured auth mode (check_auth_config has already ruled out bad setups)."""
+    """The verifier for the configured auth mode (check_settings has already ruled out bad setups)."""
     if get_settings().auth_mode == "firebase":
         return FirebaseTokenVerifier(get_firebase_app())
     return DevTokenVerifier()

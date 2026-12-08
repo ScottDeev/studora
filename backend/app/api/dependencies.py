@@ -5,12 +5,17 @@ from typing import Annotated
 from fastapi import Depends
 
 from app.core.config import get_settings
-from app.repositories.documents import DocumentRepository, InMemoryDocumentRepository
+from app.core.firebase import get_firestore
+from app.repositories.documents import DocumentRepository, FirestoreDocumentRepository, InMemoryDocumentRepository
 from app.storage import FileStorage, LocalFileStorage
 from app.llm.client import LLMClient
 from app.rag.search import DocumentSearch
-from app.repositories.courses import CourseRepository, InMemoryCourseRepository
-from app.repositories.conversations import ConversationRepository, InMemoryConversationRepository
+from app.repositories.courses import CourseRepository, FirestoreCourseRepository, InMemoryCourseRepository
+from app.repositories.conversations import (
+    ConversationRepository,
+    FirestoreConversationRepository,
+    InMemoryConversationRepository,
+)
 from app.rag.chunking import TokenCounter, embedding_token_counter
 from app.rag.embeddings import Embedder
 from app.rag.vector_store import VectorStore
@@ -47,20 +52,26 @@ def get_llm() -> LLMClient:
     """The chat model, chosen by the server's settings, never by the client."""
     return LLMClient()
 
+def use_firestore() -> bool:
+    return get_settings().data_backend == "firestore"
+
+
 @lru_cache
 def get_course_repository() -> CourseRepository:
-    """Where courses are stored. In memory for now; Firestore later, chosen here so no endpoint changes."""
-    return InMemoryCourseRepository()
+    """Where courses are stored: Firestore, or memory (DATA_BACKEND). Chosen here, so no endpoint changes."""
+    return FirestoreCourseRepository(get_firestore()) if use_firestore() else InMemoryCourseRepository()
+
 
 @lru_cache
 def get_conversation_repository() -> ConversationRepository:
-    """Where conversations and messages are stored. In memory for now, like courses."""
-    return InMemoryConversationRepository()
+    """Where conversations and messages are stored, like courses."""
+    return FirestoreConversationRepository(get_firestore()) if use_firestore() else InMemoryConversationRepository()
+
 
 @lru_cache
 def get_document_repository() -> DocumentRepository:
-    """Where document records are stored. In memory for now, like courses."""
-    return InMemoryDocumentRepository()
+    """Where document records are stored, like courses."""
+    return FirestoreDocumentRepository(get_firestore()) if use_firestore() else InMemoryDocumentRepository()
 
 
 @lru_cache

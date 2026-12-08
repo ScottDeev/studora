@@ -33,6 +33,7 @@ class Settings(BaseSettings):
     upload_dir: Path = BACKEND_DIR / "data" / "uploads"   # local file storage until Firebase Storage
     max_upload_mb: int = 20
     max_pages: int = 300                 # longer PDFs fail before embedding, which is the slow part
+    data_backend: Literal["memory", "firestore"] = "memory"   # memory: lost on restart; for tests and quick runs
     firebase_project_id: str | None = None
     firebase_credentials_path: Path | None = None   # service-account JSON, kept outside the repo
     firebase_web_api_key: SecretStr | None = None   # only for scripts/firebase_token.py; the server never uses it

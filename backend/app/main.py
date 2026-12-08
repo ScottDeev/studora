@@ -3,7 +3,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.users import router as users_router
-from app.core.auth import check_auth_config
+from app.core.startup import check_settings
 from app.api.chat import router as chat_router
 from app.api.health import router as health_router
 from app.api.courses import router as courses_router
@@ -17,9 +17,9 @@ API_PREFIX = "/api/v1"
 def create_app() -> FastAPI:
     """Build the app from the current settings: CORS for the frontend only, docs off in production."""
     settings = get_settings()
-    check_auth_config(settings)
+    check_settings(settings)
     docs_url = None if settings.environment == "production" else "/docs"
-    app = FastAPI(title="Studora API", version="0.1.0", docs_url=docs_url, redoc_url=None)
+    app = FastAPI(title="Studora API", version="0.1.0", docs_url=docs_url, redoc_url=None, swagger_ui_parameters={"persistAuthorization": True})
     app.add_middleware(
         CORSMiddleware,
         allow_origins=[settings.frontend_url],

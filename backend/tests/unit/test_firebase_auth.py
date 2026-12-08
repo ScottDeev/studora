@@ -1,7 +1,7 @@
 import pytest
 from firebase_admin import auth
 
-from app.core.auth import FirebaseTokenVerifier, InvalidTokenError, check_auth_config
+from app.core.auth import FirebaseTokenVerifier, InvalidTokenError
 from app.core.config import Settings
 
 
@@ -39,26 +39,3 @@ def test_rejected_tokens_become_invalid_token_errors(error):
 def test_a_uid_that_isnt_safe_as_an_owner_id_is_rejected(uid):
     with pytest.raises(InvalidTokenError):
         verifier_returning({"uid": uid}).verify("token")
-
-
-def firebase_settings(**changes) -> Settings:
-    """Firebase-mode settings built only from these values: no .env file, and nothing from the environment."""
-    values = {"firebase_project_id": None, "firebase_credentials_path": None, **changes}
-    return Settings(_env_file=None, auth_mode="firebase", **values)
-
-
-def test_firebase_mode_needs_a_project_and_credentials():
-    with pytest.raises(RuntimeError, match="needs FIREBASE_PROJECT_ID"):
-        check_auth_config(firebase_settings(firebase_project_id="studora"))
-
-
-def test_firebase_mode_needs_the_credentials_file_to_exist(tmp_path):
-    with pytest.raises(RuntimeError, match="does not point to a file"):
-        check_auth_config(firebase_settings(firebase_project_id="studora",
-                                            firebase_credentials_path=tmp_path / "missing.json"))
-
-
-def test_firebase_mode_with_both_settings_starts(tmp_path):
-    key_file = tmp_path / "key.json"
-    key_file.write_text("{}")
-    check_auth_config(firebase_settings(firebase_project_id="studora", firebase_credentials_path=key_file))
