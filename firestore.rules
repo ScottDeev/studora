@@ -1,0 +1,10 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Only the backend reads and writes data, through the Admin SDK (which bypasses these rules).
+    // Clients get nothing until the frontend needs direct access; then open owner-only reads here.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
