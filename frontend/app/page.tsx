@@ -22,7 +22,7 @@ const POINTS = [
 export default function HomePage() {
   return (
     <div className="flex min-h-full flex-1 flex-col">
-      <header className="mx-auto flex w-full max-w-5xl items-center justify-between px-6 py-5">
+      <header className="mx-auto flex w-full max-w-[1440px] items-center justify-between px-6 py-5 lg:px-10">
         <Logo />
         <div className="flex items-center gap-2">
           <ThemeToggle />
@@ -32,12 +32,12 @@ export default function HomePage() {
         </div>
       </header>
 
-      <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col justify-center px-6 pb-24">
+      <main className="mx-auto flex w-full max-w-[1440px] flex-1 flex-col justify-center px-6 pb-24 lg:px-10">
         <p className="mb-4 text-sm font-medium text-primary">Study assistant</p>
-        <h1 className="max-w-2xl text-4xl font-semibold tracking-tight text-balance sm:text-5xl">
+        <h1 className="max-w-4xl text-4xl font-semibold tracking-tight text-balance sm:text-5xl lg:text-6xl">
           Answers from your own course materials, with the page they came from.
         </h1>
-        <p className="mt-5 max-w-xl text-lg text-pretty text-muted-foreground">
+        <p className="mt-6 max-w-2xl text-lg text-pretty text-muted-foreground lg:text-xl">
           Upload your PDFs, ask questions, and check every claim against the source.
         </p>
         <div className="mt-8 flex gap-3">
@@ -49,9 +49,9 @@ export default function HomePage() {
           </Button>
         </div>
 
-        <ul className="mt-20 grid gap-6 sm:grid-cols-3">
+        <ul className="mt-20 grid gap-6 sm:grid-cols-3 lg:mt-28 lg:gap-8">
           {POINTS.map(({ icon: Icon, title, text }) => (
-            <li key={title} className="rounded-xl border bg-card p-5">
+            <li key={title} className="rounded-xl border bg-card p-5 lg:p-7">
               <Icon className="size-5 text-primary" aria-hidden />
               <h2 className="mt-3 font-medium">{title}</h2>
               <p className="mt-1 text-sm text-muted-foreground">{text}</p>
