@@ -16,3 +16,5 @@ backend/chroma_db/
 
 # OS
 .DS_Store
+# Drafts for review, never committed
+docs/drafts/

@@ -1,5 +1,6 @@
 """Test helpers shared by unit and API tests: small real PDFs, and fakes for the slow parts of indexing."""
 import pymupdf
+from google.api_core.exceptions import NotFound
 
 SENTENCE = "Mitochondria release energy from glucose during cellular respiration. "
 
@@ -32,3 +33,17 @@ class FakeStore:
 
     def delete_document(self, owner_id, document_id):
         self.chunks.pop((owner_id, document_id), None)
+
+class MissingDatabase:
+    """A Firestore client whose project has no database, like a project where Firestore was never created."""
+
+    project = "demo-missing"
+
+    def collection(self, name):
+        return self
+
+    def limit(self, count):
+        return self
+
+    def stream(self):
+        raise NotFound("The database (default) does not exist for project demo-missing")

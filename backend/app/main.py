@@ -1,4 +1,7 @@
 """The Studora API: builds the FastAPI app and mounts the versioned routes."""
+import asyncio
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
@@ -9,7 +12,15 @@ from app.api.health import router as health_router
 from app.api.courses import router as courses_router
 from app.api.conversations import router as conversations_router
 from app.api.documents import router as documents_router
+from app.core.firebase import check_firestore, get_firestore
 from app.core.config import get_settings
+
+@asynccontextmanager
+async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    """Runs once when the server starts: check the services the settings depend on are really there."""
+    if get_settings().data_backend == "firestore":
+        await asyncio.to_thread(check_firestore, get_firestore())
+    yield
 
 API_PREFIX = "/api/v1"
 
@@ -19,7 +30,7 @@ def create_app() -> FastAPI:
     settings = get_settings()
     check_settings(settings)
     docs_url = None if settings.environment == "production" else "/docs"
-    app = FastAPI(title="Studora API", version="0.1.0", docs_url=docs_url, redoc_url=None, swagger_ui_parameters={"persistAuthorization": True})
+    app = FastAPI(title="Studora API", version="0.1.0", docs_url=docs_url, redoc_url=None, swagger_ui_parameters={"persistAuthorization": True}, lifespan=lifespan)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=[settings.frontend_url],
