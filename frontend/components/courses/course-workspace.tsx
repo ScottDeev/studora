@@ -1,10 +1,11 @@
 "use client";
 
-import { ChevronRight, CircleAlert, FileUp, SearchX, Trash2 } from "lucide-react";
+import { ChevronRight, FileUp, SearchX, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useState } from "react";
 
+import { ErrorState } from "@/components/app/error-state";
 import { CourseMonogram } from "@/components/courses/course-card";
 import { DeleteCourseDialog } from "@/components/courses/delete-course-dialog";
 import { Button } from "@/components/ui/button";
@@ -31,29 +32,35 @@ export function CourseWorkspace() {
   }
 
   if (course.isError) {
-    const notFound = course.error instanceof ApiError && course.error.status === 404;
-    return (
-      <Empty className="border">
-        <EmptyHeader>
-          <EmptyMedia variant="icon" className={notFound ? undefined : "bg-destructive/10 text-destructive"}>
-            {notFound ? <SearchX /> : <CircleAlert />}
-          </EmptyMedia>
-          <EmptyTitle>{notFound ? "Course not found" : "Couldn't load this course"}</EmptyTitle>
-          <EmptyDescription>
-            {notFound ? "It may have been deleted, or the link is wrong." : course.error.message}
-          </EmptyDescription>
-        </EmptyHeader>
-        <EmptyContent className="flex-row justify-center">
-          {!notFound && (
-            <Button variant="outline" onClick={() => course.refetch()}>
-              Try again
+    if (course.error instanceof ApiError && course.error.status === 404) {
+      return (
+        <Empty className="border">
+          <EmptyHeader>
+            <EmptyMedia variant="icon">
+              <SearchX />
+            </EmptyMedia>
+            <EmptyTitle>Course not found</EmptyTitle>
+            <EmptyDescription>It may have been deleted, or the link is wrong.</EmptyDescription>
+          </EmptyHeader>
+          <EmptyContent>
+            <Button asChild>
+              <Link href="/dashboard">Back to courses</Link>
             </Button>
-          )}
-          <Button asChild variant={notFound ? "default" : "ghost"}>
-            <Link href="/dashboard">Back to courses</Link>
-          </Button>
-        </EmptyContent>
-      </Empty>
+          </EmptyContent>
+        </Empty>
+      );
+    }
+    return (
+      <ErrorState
+        error={course.error}
+        title="Couldn't load this course"
+        onRetry={() => course.refetch()}
+        retrying={course.isFetching}
+      >
+        <Button asChild variant="ghost">
+          <Link href="/dashboard">Back to courses</Link>
+        </Button>
+      </ErrorState>
     );
   }
 

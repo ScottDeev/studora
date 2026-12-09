@@ -78,7 +78,23 @@ describe("CourseDashboard", () => {
 
     await waitFor(() => expect(screen.queryByRole("heading", { name: "Algebra" })).not.toBeInTheDocument());
     expect(await screen.findByRole("heading", { name: "Algebra" })).toBeInTheDocument();
-    expect(toast.error).toHaveBeenCalledWith('Couldn\'t delete "Algebra"', { description: "Storage unavailable" });
+    expect(toast.error).toHaveBeenCalledWith('Couldn\'t delete "Algebra"', {
+      description: "Something went wrong on our side. Try again in a moment.",
+    });
+  });
+
+  it("explains a lost connection and recovers on retry", async () => {
+    server.use(
+      http.get(`${API}/courses`, () => HttpResponse.error()),
+      http.get(`${API}/documents`, () => HttpResponse.json([])),
+      http.get(`${API}/conversations`, () => HttpResponse.json([])),
+    );
+    renderWithProviders(<CourseDashboard />);
+    expect(await screen.findByText("Can't connect to Studora")).toBeInTheDocument();
+    expect(screen.getByText("Check your internet connection and try again.")).toBeInTheDocument();
+    serve();
+    await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByRole("heading", { name: "Biology" })).toBeInTheDocument();
   });
 
   it("offers a retry when the list fails", async () => {
@@ -88,7 +104,9 @@ describe("CourseDashboard", () => {
       http.get(`${API}/conversations`, () => HttpResponse.json([])),
     );
     renderWithProviders(<CourseDashboard />);
-    expect(await screen.findByText("Database unavailable")).toBeInTheDocument();
+    // A server failure is explained in plain words; the API's internal detail stays hidden.
+    expect(await screen.findByText("Studora is having trouble")).toBeInTheDocument();
+    expect(screen.queryByText("Database unavailable")).not.toBeInTheDocument();
     serve();
     await userEvent.click(screen.getByRole("button", { name: "Try again" }));
     expect(await screen.findByRole("heading", { name: "Biology" })).toBeInTheDocument();

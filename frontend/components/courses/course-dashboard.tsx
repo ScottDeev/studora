@@ -1,7 +1,8 @@
 "use client";
 
-import { CircleAlert, LibraryBig, Plus } from "lucide-react";
+import { LibraryBig, Plus } from "lucide-react";
 
+import { ErrorState } from "@/components/app/error-state";
 import { CourseCard, CourseCardSkeleton } from "@/components/courses/course-card";
 import { Button } from "@/components/ui/button";
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
@@ -48,20 +49,12 @@ export function CourseDashboard() {
       )}
 
       {courses.isError && (
-        <Empty className="border">
-          <EmptyHeader>
-            <EmptyMedia variant="icon" className="bg-destructive/10 text-destructive">
-              <CircleAlert />
-            </EmptyMedia>
-            <EmptyTitle>Couldn&apos;t load your courses</EmptyTitle>
-            <EmptyDescription>{courses.error.message}</EmptyDescription>
-          </EmptyHeader>
-          <EmptyContent>
-            <Button variant="outline" onClick={() => courses.refetch()}>
-              Try again
-            </Button>
-          </EmptyContent>
-        </Empty>
+        <ErrorState
+          error={courses.error}
+          title="Couldn't load your courses"
+          onRetry={() => courses.refetch()}
+          retrying={courses.isFetching}
+        />
       )}
 
       {courses.isSuccess && courses.data.length === 0 && (

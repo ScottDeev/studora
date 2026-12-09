@@ -20,6 +20,7 @@ import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
 import { useCreateCourse } from "@/hooks/use-courses";
+import { describeError } from "@/lib/api/errors";
 import { courseInputSchema, type CourseInput } from "@/lib/api/schemas";
 import { useAppDispatch, useAppSelector } from "@/lib/store";
 import { setCreateCourseOpen } from "@/lib/store/ui-slice";
@@ -107,7 +108,7 @@ export function CreateCourseDialog() {
 
           {create.isError && (
             <p role="alert" className="text-sm text-destructive">
-              {create.error.message}
+              {describeError(create.error).description}
             </p>
           )}
 

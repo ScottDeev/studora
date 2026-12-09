@@ -5,7 +5,7 @@
 @custom-variant dark (&:is(.dark *));
 
 /*
- * Studora's tokens: "quiet focus". Zinc neutrals, one indigo accent, status colours used only with an icon and a label.
+ * Studora's tokens: "quiet focus". Zinc neutrals, one blue accent, status colours used only with an icon and a label.
  * Values are Tailwind v4 palette steps in OKLCH, chosen per mode (dark mode is designed, not inverted).
  */
 @theme inline {
@@ -59,7 +59,7 @@
   --card-foreground: oklch(0.21 0.006 285.885);
   --popover: oklch(1 0 0);
   --popover-foreground: oklch(0.21 0.006 285.885);
-  --primary: oklch(0.511 0.262 276.966); /* indigo-600 */
+  --primary: oklch(0.546 0.245 262.881); /* blue-600 */
   --primary-foreground: oklch(0.985 0 0);
   --secondary: oklch(0.967 0.001 286.375); /* zinc-100 */
   --secondary-foreground: oklch(0.21 0.006 285.885);
@@ -74,15 +74,15 @@
   --general-knowledge-foreground: oklch(0.555 0.163 48.998); /* amber-700 */
   --border: oklch(0.92 0.004 286.32); /* zinc-200 */
   --input: oklch(0.92 0.004 286.32);
-  --ring: oklch(0.511 0.262 276.966);
+  --ring: oklch(0.546 0.245 262.881);
   --sidebar: oklch(1 0 0);
   --sidebar-foreground: oklch(0.21 0.006 285.885);
-  --sidebar-primary: oklch(0.511 0.262 276.966);
+  --sidebar-primary: oklch(0.546 0.245 262.881);
   --sidebar-primary-foreground: oklch(0.985 0 0);
   --sidebar-accent: oklch(0.967 0.001 286.375);
   --sidebar-accent-foreground: oklch(0.21 0.006 285.885);
   --sidebar-border: oklch(0.92 0.004 286.32);
-  --sidebar-ring: oklch(0.511 0.262 276.966);
+  --sidebar-ring: oklch(0.546 0.245 262.881);
 }
 
 .dark {
@@ -92,7 +92,7 @@
   --card-foreground: oklch(0.985 0 0);
   --popover: oklch(0.21 0.006 285.885);
   --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.673 0.182 276.935); /* indigo-400 */
+  --primary: oklch(0.707 0.165 254.624); /* blue-400 */
   --primary-foreground: oklch(0.141 0.005 285.823);
   --secondary: oklch(0.274 0.006 286.033); /* zinc-800 */
   --secondary-foreground: oklch(0.985 0 0);
@@ -107,15 +107,15 @@
   --general-knowledge-foreground: oklch(0.879 0.169 91.605); /* amber-300 */
   --border: oklch(1 0 0 / 10%);
   --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.673 0.182 276.935);
+  --ring: oklch(0.707 0.165 254.624);
   --sidebar: oklch(0.21 0.006 285.885);
   --sidebar-foreground: oklch(0.985 0 0);
-  --sidebar-primary: oklch(0.673 0.182 276.935);
+  --sidebar-primary: oklch(0.707 0.165 254.624);
   --sidebar-primary-foreground: oklch(0.141 0.005 285.823);
   --sidebar-accent: oklch(0.274 0.006 286.033);
   --sidebar-accent-foreground: oklch(0.985 0 0);
   --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.673 0.182 276.935);
+  --sidebar-ring: oklch(0.707 0.165 254.624);
 }
 
 @layer base {

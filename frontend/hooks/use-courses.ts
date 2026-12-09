@@ -3,6 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 
+import { describeError } from "@/lib/api/errors";
 import { conversationsApi, countByCourse, coursesApi, documentsApi } from "@/lib/api/courses";
 import type { Course, CourseInput } from "@/lib/api/schemas";
 import { queryKeys } from "@/lib/query/keys";
@@ -73,7 +74,7 @@ export function useDeleteCourse() {
     },
     onError: (error, course, context) => {
       if (context?.previous) queryClient.setQueryData(listKey, context.previous);
-      toast.error(`Couldn't delete "${course.title}"`, { description: error.message });
+      toast.error(`Couldn't delete "${course.title}"`, { description: describeError(error).description });
     },
     onSuccess: (_data, course) => {
       queryClient.removeQueries({ queryKey: queryKeys.courses.detail(course.id) });

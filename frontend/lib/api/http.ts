@@ -11,7 +11,7 @@ export class ApiError extends Error {
   }
 }
 
-export const UNREACHABLE = "Can't reach the Studora API. Check that it's running.";
+export const UNREACHABLE = "Can't connect to Studora. Check your internet connection and try again.";
 
 type Method = "GET" | "POST" | "DELETE";
 
