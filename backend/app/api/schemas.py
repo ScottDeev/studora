@@ -22,10 +22,11 @@ class RequestModel(ApiModel):
     model_config = ConfigDict(extra="forbid")
 
 class Source(ApiModel):
-    """A cited passage's document and pages, as the frontend shows it next to an answer."""
+    """A cited passage: its document, pages and text, as the frontend shows it next to an answer."""
 
     number: int
     document_id: str
     document_name: str
     page_start: int
     page_end: int
+    text: str = ""      # empty for answers stored before passages were kept

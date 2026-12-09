@@ -5,15 +5,12 @@ from typing import Literal
 
 from pydantic import BaseModel
 
+from app.core.config import get_settings
 from app.llm.client import LLMClient, LLMResponse, Message
 from app.rag.citations import cited_numbers
 from app.rag.history import recent_history, search_query_for
-from app.core.config import get_settings
-from app.llm.client import LLMClient, LLMResponse
-from app.rag.citations import cited_numbers
 from app.rag.prompts import GENERAL_KNOWLEDGE, NOT_FOUND, build_messages
 from app.rag.vector_store import Retriever, SearchResult
-
 CURLY_APOSTROPHE = "\u2019"
 
 AbstainReason = Literal["low_relevance", "not_in_sources"]
@@ -28,6 +25,7 @@ class Citation(BaseModel):
     page_start: int
     page_end: int
     chunk_index: int
+    text: str = ""      # the passage itself, for the source panel; "" on answers stored before passages were kept
 
 
 class Answer(BaseModel):
@@ -36,9 +34,6 @@ class Answer(BaseModel):
     text: str
     citations: list[Citation] = []
     abstained: bool = False
-    abstain_reason: AbstainReason | None = None
-    """The model's reply exactly as written, annotated with its checked citations, abstention and general knowledge."""
-    ...
     abstain_reason: AbstainReason | None = None
     general_knowledge: bool = False          # the reply has a labelled general-knowledge part
     search_query: str | None = None          # what retrieval searched for: the message, or its standalone rewrite
@@ -61,7 +56,7 @@ def check_citations(text: str, sources: list[SearchResult]) -> tuple[list[Citati
     """Resolve each cited number to its source, and list the numbers that point to no source. The text is not changed."""
     numbers = cited_numbers(text)
     citations = [
-        Citation(number=number, **sources[number - 1].model_dump(exclude={"text", "score"}))
+        Citation(number=number, **sources[number - 1].model_dump(exclude={"score"}))
         for number in numbers
         if 1 <= number <= len(sources)
     ]

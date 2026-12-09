@@ -102,7 +102,9 @@ def test_grounded_answer_has_verified_citations():
 
 def test_citations_resolve_to_pages_and_unknown_numbers_are_reported():
     citations, invalid = check_citations("ATP comes from mitochondria [1][7].", SOURCES)
-    assert [(c.number, c.page_start, c.chunk_index) for c in citations] == [(1, 11, 15)]
+    assert [(c.number, c.page_start, c.chunk_index, c.text) for c in citations] == [
+        (1, 11, 15, "Mitochondria make ATP."),
+    ]
     assert invalid == [7]
 
 

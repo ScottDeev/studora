@@ -98,7 +98,8 @@ def test_streams_tokens_then_sources_then_done():
     assert names == ["token"] * (len(names) - 2) + ["sources", "done"]
     assert "".join(data["content"] for name, data in events if name == "token") == llm.reply
     assert events[-2][1] == {"sources": [
-        {"number": 1, "documentId": "bio", "documentName": "bio.pdf", "pageStart": 11, "pageEnd": 11},
+        {"number": 1, "documentId": "bio", "documentName": "bio.pdf", "pageStart": 11, "pageEnd": 11,
+         "text": "Mitochondria make ATP."},
     ]}
     done = events[-1][1]
     assert done.pop("conversationId")

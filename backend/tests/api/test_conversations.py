@@ -26,7 +26,8 @@ def seed(repository):
     """Alice has one biology conversation with a question and a cited answer."""
     conversation = repository.create("alice", "bio", "What makes ATP?")
     repository.add_message("alice", conversation.id, "user", "What makes ATP?")
-    citation = Citation(number=1, document_id="bio", document_name="bio.pdf", page_start=11, page_end=11, chunk_index=15)
+    citation = Citation(number=1, document_id="bio", document_name="bio.pdf", page_start=11, page_end=11,
+                        chunk_index=15, text="Mitochondria make ATP.")
     repository.add_message("alice", conversation.id, "assistant", "Mitochondria [1].", AnswerDetails(
         model_used="fake", model_tier="free", source_references=[citation], invalid_citations=[7],
     ))
@@ -48,11 +49,21 @@ def test_a_conversation_comes_back_with_its_messages_as_the_frontend_needs_them(
     assert (user["role"], user["content"], user["sources"]) == ("user", "What makes ATP?", [])
     assert assistant["content"] == "Mitochondria [1]."
     assert assistant["sources"] == [
-        {"number": 1, "documentId": "bio", "documentName": "bio.pdf", "pageStart": 11, "pageEnd": 11},
+        {"number": 1, "documentId": "bio", "documentName": "bio.pdf", "pageStart": 11, "pageEnd": 11,
+         "text": "Mitochondria make ATP."},
     ]
     assert assistant["invalidCitations"] == [7]
     assert "modelUsed" not in assistant and "ownerId" not in body
 
+def test_an_answer_stored_before_passages_were_kept_still_loads(client, repository):
+    conversation = repository.create("alice", "bio", "What makes ATP?")
+    old = Citation.model_validate(
+        {"number": 1, "document_id": "bio", "document_name": "bio.pdf", "page_start": 11, "page_end": 11, "chunk_index": 15}
+    )
+    repository.add_message("alice", conversation.id, "assistant", "Mitochondria [1].",
+                           AnswerDetails(model_used="fake", model_tier="free", source_references=[old]))
+    body = client.get(f"/api/v1/conversations/{conversation.id}", headers=ALICE).json()
+    assert body["messages"][0]["sources"][0]["text"] == ""
 
 def test_another_users_conversation_is_404(client, repository):
     conversation = seed(repository)
