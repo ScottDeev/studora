@@ -1,22 +1,25 @@
 import { combineReducers, configureStore } from "@reduxjs/toolkit";
 import { useDispatch, useSelector } from "react-redux";
 
+import { sessionSlice } from "./session-slice";
 import { uiSlice } from "./ui-slice";
 
 // Combined once at import. combineReducers probes each reducer with a random action type,
 // and a random value during render makes Next's prerender fail. The reducer is pure, so
 // sharing it is safe; the store itself is still created per request.
 const rootReducer = combineReducers({
+  session: sessionSlice.reducer,
   ui: uiSlice.reducer,
 });
 
+export type RootState = ReturnType<typeof rootReducer>;
+
 /** A new store per browser session (created in StoreProvider), never a module-level singleton shared across requests. */
-export function makeStore() {
-  return configureStore({ reducer: rootReducer });
+export function makeStore(preloadedState?: Partial<RootState>) {
+  return configureStore({ reducer: rootReducer, preloadedState });
 }
 
 export type AppStore = ReturnType<typeof makeStore>;
-export type RootState = ReturnType<typeof rootReducer>;
 export type AppDispatch = AppStore["dispatch"];
 
 export const useAppDispatch = useDispatch.withTypes<AppDispatch>();
