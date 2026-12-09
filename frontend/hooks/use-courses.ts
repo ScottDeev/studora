@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 
 import { describeError } from "@/lib/api/errors";
-import { conversationsApi, countByCourse, coursesApi, documentsApi } from "@/lib/api/courses";
+import { conversationsApi, countByCourse, coursesApi, documentsApi, pollWhileProcessing } from "@/lib/api/courses";
 import type { Course, CourseInput } from "@/lib/api/schemas";
 import { queryKeys } from "@/lib/query/keys";
 
@@ -37,6 +37,7 @@ export function useCourseCounts() {
   const documents = useQuery({
     queryKey: queryKeys.documents.list(),
     queryFn: ({ signal }) => documentsApi.list(undefined, signal),
+    refetchInterval: (query) => pollWhileProcessing(query.state.data), // keeps "Processing" on cards honest
   });
   const conversations = useQuery({
     queryKey: queryKeys.conversations.list(),

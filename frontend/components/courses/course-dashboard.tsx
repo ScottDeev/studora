@@ -95,5 +95,5 @@ export function CourseDashboard() {
 
 /** Once counts have loaded, a course missing from them simply has none. */
 function zeroIfLoaded(counts: ReturnType<typeof useCourseCounts>) {
-  return counts ? { documents: 0, conversations: 0 } : undefined;
+  return counts ? { documents: 0, conversations: 0, processing: 0 } : undefined;
 }

@@ -30,20 +30,24 @@ describe("plural", () => {
 describe("countByCourse", () => {
   it("counts documents and course conversations per course", () => {
     const counts = countByCourse(
-      [{ courseId: "a" }, { courseId: "a" }, { courseId: "b" }],
+      [
+        { courseId: "a", processingStatus: "completed" },
+        { courseId: "a", processingStatus: "processing" },
+        { courseId: "b", processingStatus: "pending" },
+      ],
       [{ courseId: "a" }, { courseId: null }, { courseId: "c" }],
     );
     expect(Object.fromEntries(counts)).toEqual({
-      a: { documents: 2, conversations: 1 },
-      b: { documents: 1, conversations: 0 },
-      c: { documents: 0, conversations: 1 },
+      a: { documents: 2, conversations: 1, processing: 1 },
+      b: { documents: 1, conversations: 0, processing: 1 },
+      c: { documents: 0, conversations: 1, processing: 0 },
     });
   });
 });
 
 describe("deleteSummary", () => {
   it("says exactly what will go", () => {
-    expect(deleteSummary({ documents: 3, conversations: 1 })).toBe(
+    expect(deleteSummary({ documents: 3, conversations: 1, processing: 0 })).toBe(
       "This deletes the course, its 3 documents and 1 conversation.",
     );
   });

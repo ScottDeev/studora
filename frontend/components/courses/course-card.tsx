@@ -74,6 +74,12 @@ export function CourseCard({
                 <MessagesSquare className="size-3.5" aria-hidden />
                 {plural(counts.conversations, "chat")}
               </span>
+              {counts.processing > 0 && (
+                <span className="ml-auto inline-flex items-center gap-1.5 text-primary">
+                  <span aria-hidden className="size-1.5 animate-pulse rounded-full bg-primary" />
+                  Processing
+                </span>
+              )}
             </>
           ) : (
             <Skeleton className="h-4 w-40" />

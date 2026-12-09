@@ -3,6 +3,7 @@ import { useDispatch, useSelector } from "react-redux";
 
 import { sessionSlice } from "./session-slice";
 import { uiSlice } from "./ui-slice";
+import { uploadsSlice } from "./uploads-slice";
 
 // Combined once at import. combineReducers probes each reducer with a random action type,
 // and a random value during render makes Next's prerender fail. The reducer is pure, so
@@ -10,6 +11,7 @@ import { uiSlice } from "./ui-slice";
 const rootReducer = combineReducers({
   session: sessionSlice.reducer,
   ui: uiSlice.reducer,
+  uploads: uploadsSlice.reducer,
 });
 
 export type RootState = ReturnType<typeof rootReducer>;

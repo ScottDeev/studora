@@ -34,7 +34,7 @@ export type ApiClientOptions = {
 };
 
 /** FastAPI errors are `{detail: string}` or, for validation, `{detail: [{msg}]}`. */
-async function readDetail(response: Response): Promise<string> {
+export async function readDetail(response: Response): Promise<string> {
   try {
     const body: unknown = await response.json();
     const detail = (body as { detail?: unknown } | null)?.detail;
