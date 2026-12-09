@@ -4,6 +4,7 @@ import { LogOut } from "lucide-react";
 import { toast } from "sonner";
 
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -13,6 +14,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { useMe } from "@/hooks/use-me";
 import { signOut } from "@/lib/firebase/auth";
 import { useAppSelector } from "@/lib/store";
 
@@ -30,6 +32,7 @@ export function initials(displayName: string | null, email: string | null): stri
 
 export function UserMenu() {
   const user = useAppSelector((state) => state.session.user);
+  const me = useMe(); // the tier comes from the API, never from the token
   if (!user) return null;
 
   async function onSignOut() {
@@ -56,6 +59,11 @@ export function UserMenu() {
         <DropdownMenuLabel className="flex flex-col gap-0.5 font-normal">
           {user.displayName && <span className="truncate font-medium text-foreground">{user.displayName}</span>}
           <span className="truncate text-muted-foreground">{user.email}</span>
+          {me.data && (
+            <Badge variant="secondary" className="mt-1.5 capitalize">
+              {me.data.tier} plan
+            </Badge>
+          )}
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
         <DropdownMenuItem onSelect={onSignOut}>
