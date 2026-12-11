@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import { api } from "./client";
 import {
+  conversationDetailSchema,
   conversationSchema,
   courseSchema,
   documentSchema,
@@ -40,6 +41,8 @@ export const documentsApi = {
 export const conversationsApi = {
   list: (courseId?: string, signal?: AbortSignal) =>
     api.get(byCourse("/conversations", courseId), z.array(conversationSchema), signal),
+  get: (id: string, signal?: AbortSignal) =>
+    api.get(`/conversations/${encodeURIComponent(id)}`, conversationDetailSchema, signal),
 };
 
 export type CourseCounts = { documents: number; conversations: number; processing: number };

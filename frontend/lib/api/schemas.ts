@@ -44,3 +44,39 @@ export const conversationSchema = z.object({
   updatedAt: timestamp,
 });
 export type Conversation = z.infer<typeof conversationSchema>;
+
+/** A cited passage. `text` is "" for answers stored before the API kept passages. */
+export const sourceSchema = z.object({
+  number: z.number(),
+  documentId: z.string(),
+  documentName: z.string(),
+  pageStart: z.number(),
+  pageEnd: z.number(),
+  text: z.string().default(""),
+});
+export type Source = z.infer<typeof sourceSchema>;
+
+export const messageSchema = z.object({
+  id: z.string(),
+  role: z.enum(["user", "assistant"]),
+  content: z.string(),
+  createdAt: timestamp,
+  sources: z.array(sourceSchema),
+  abstained: z.boolean(),
+  generalKnowledge: z.boolean(),
+  invalidCitations: z.array(z.number()),
+});
+export type ChatMessage = z.infer<typeof messageSchema>;
+
+export const conversationDetailSchema = conversationSchema.extend({ messages: z.array(messageSchema) });
+export type ConversationDetail = z.infer<typeof conversationDetailSchema>;
+
+/** The `done` event that closes a successful answer stream. */
+export const doneEventSchema = z.object({
+  conversationId: z.string(),
+  abstained: z.boolean(),
+  abstainReason: z.enum(["low_relevance", "not_in_sources"]).nullable(),
+  generalKnowledge: z.boolean(),
+  invalidCitations: z.array(z.number()),
+});
+export type DoneEvent = z.infer<typeof doneEventSchema>;

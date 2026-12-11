@@ -1,6 +1,7 @@
 import { combineReducers, configureStore } from "@reduxjs/toolkit";
 import { useDispatch, useSelector } from "react-redux";
 
+import { chatSlice } from "./chat-slice";
 import { sessionSlice } from "./session-slice";
 import { uiSlice } from "./ui-slice";
 import { uploadsSlice } from "./uploads-slice";
@@ -9,6 +10,7 @@ import { uploadsSlice } from "./uploads-slice";
 // and a random value during render makes Next's prerender fail. The reducer is pure, so
 // sharing it is safe; the store itself is still created per request.
 const rootReducer = combineReducers({
+  chat: chatSlice.reducer,
   session: sessionSlice.reducer,
   ui: uiSlice.reducer,
   uploads: uploadsSlice.reducer,

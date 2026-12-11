@@ -6,6 +6,7 @@ import { Provider } from "react-redux";
 import { afterAll, afterEach, beforeAll } from "vitest";
 
 import type { Course } from "@/lib/api/schemas";
+import { TooltipProvider } from "@/components/ui/tooltip";
 import { makeStore, type RootState } from "@/lib/store";
 
 export { API } from "./api-client-mock";
@@ -32,7 +33,9 @@ export function renderWithProviders(ui: ReactNode, preloadedState: Partial<RootS
   const queryClient = testQueryClient();
   const result = render(
     <Provider store={store}>
-      <QueryClientProvider client={queryClient}>{ui}</QueryClientProvider>
+      <QueryClientProvider client={queryClient}>
+        <TooltipProvider>{ui}</TooltipProvider>
+      </QueryClientProvider>
     </Provider>,
   );
   return { ...result, store, queryClient };
