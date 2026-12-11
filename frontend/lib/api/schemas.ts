@@ -80,3 +80,22 @@ export const doneEventSchema = z.object({
   invalidCitations: z.array(z.number()),
 });
 export type DoneEvent = z.infer<typeof doneEventSchema>;
+
+/** One checked multiple-choice question. `correctOption` indexes `options`; the API has already shuffled them. */
+export const quizQuestionSchema = z.object({
+  question: z.string(),
+  options: z.array(z.string()).min(2),
+  correctOption: z.number().int().nonnegative(),
+  explanation: z.string(),
+  sources: z.array(sourceSchema),
+});
+export type QuizQuestion = z.infer<typeof quizQuestionSchema>;
+
+export const quizSchema = z.object({
+  topic: z.string().nullable(),
+  questions: z.array(quizQuestionSchema).min(1),
+});
+export type Quiz = z.infer<typeof quizSchema>;
+
+/** What a quiz is made from: the whole course, or a topic in it. */
+export type QuizSettings = { topic: string | null; count: number };

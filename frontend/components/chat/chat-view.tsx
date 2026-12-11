@@ -239,7 +239,7 @@ function Welcome({
           <p className="text-muted-foreground">
             Ask anything about your {plural(readyCount, "ready document")}. Every answer cites its page.
           </p>
-          <Starters documentName={firstReady} onPick={onPick} />
+          <Starters documentName={firstReady} onPick={onPick} quizHref={`/courses/${course.id}?tool=quiz`} />
         </div>
       </>
     );

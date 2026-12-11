@@ -8,7 +8,7 @@ import { CourseWorkspace } from "@/components/courses/course-workspace";
 import { UploadProvider } from "@/components/documents/upload-provider";
 
 import { conversation, document as studyDocument } from "./fixtures";
-import { API, course, renderWithProviders, setupMswServer } from "./utils";
+import { API, course, renderWithProviders, setupMswServer, signedInState } from "./utils";
 
 vi.mock("@/lib/api/client", () => import("./api-client-mock"));
 vi.mock("@/lib/api/upload", () => ({ uploadDocument: vi.fn() }));
@@ -111,6 +111,51 @@ describe("accessibility (axe)", () => {
       </UploadProvider>,
     );
     await screen.findByText(/Ask anything about your 1 ready document/);
+    expect(await violations(container)).toEqual([]);
+  });
+
+  it("the quiz setup, reached through the workspace's tool switch", async () => {
+    search = new URLSearchParams("tool=quiz");
+    const { container } = renderWithProviders(
+      <UploadProvider>
+        <CourseWorkspace />
+      </UploadProvider>,
+    );
+    await screen.findByRole("heading", { name: "Quiz yourself" });
+    expect(screen.getByRole("link", { name: "Quiz" })).toHaveAttribute("aria-current", "page");
+    expect(await violations(container)).toEqual([]);
+  });
+
+  it("a quiz question after a wrong answer", async () => {
+    search = new URLSearchParams("tool=quiz");
+    const { container } = renderWithProviders(
+      <UploadProvider>
+        <CourseWorkspace />
+      </UploadProvider>,
+      {
+        ...signedInState,
+        quiz: {
+          settings: {},
+          attempts: {
+            c1: {
+              topic: "cells",
+              current: 0,
+              answers: [2],
+              questions: [
+                {
+                  question: "Which organelle makes most of a cell's ATP?",
+                  options: ["Ribosome", "Mitochondrion", "Nucleus", "Golgi body"],
+                  correctOption: 1,
+                  explanation: "Cellular respiration happens in the mitochondria.",
+                  sources: [SOURCE],
+                },
+              ],
+            },
+          },
+        },
+      },
+    );
+    await screen.findByRole("button", { name: "See results" });
     expect(await violations(container)).toEqual([]);
   });
 });

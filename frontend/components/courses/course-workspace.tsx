@@ -1,12 +1,22 @@
 "use client";
 
-import { ChevronRight, MoreHorizontal, PanelLeft, SearchX, SquarePen, Trash2 } from "lucide-react";
+import {
+  ChevronRight,
+  ListChecks,
+  MessageSquare,
+  MoreHorizontal,
+  PanelLeft,
+  SearchX,
+  SquarePen,
+  Trash2,
+} from "lucide-react";
 import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 
 import { ErrorState } from "@/components/app/error-state";
 import { ChatView } from "@/components/chat/chat-view";
+import { QuizView } from "@/components/quiz/quiz-view";
 import { SourceViewer } from "@/components/chat/source-viewer";
 import { CourseRail } from "@/components/courses/course-rail";
 import { DeleteCourseDialog } from "@/components/courses/delete-course-dialog";
@@ -27,6 +37,7 @@ import { ApiError } from "@/lib/api/http";
 import type { Course } from "@/lib/api/schemas";
 import { useAppDispatch, useAppSelector } from "@/lib/store";
 import { sourceClosed, streamCleared } from "@/lib/store/chat-slice";
+import { cn } from "@/lib/utils";
 
 function Centre({ children }: { children: ReactNode }) {
   return <div className="mx-auto flex w-full max-w-3xl flex-col gap-8 px-6 py-8">{children}</div>;
@@ -89,6 +100,7 @@ export function CourseWorkspace() {
 function Workspace({ course }: { course: Course }) {
   const documents = useDocuments(course.id);
   useProcessingToasts(documents.data);
+  const tool = toolFrom(useSearchParams());
   const focused = useAppSelector((state) => state.chat.focusedSource);
   const dispatch = useAppDispatch();
   // Docked only when there's room for three columns; otherwise the passage opens as a sheet.
@@ -107,9 +119,9 @@ function Workspace({ course }: { course: Course }) {
         <CourseRail courseId={course.id} />
       </aside>
 
-      <section aria-label="Conversation" className="flex min-w-0 flex-1 flex-col">
-        <TopBar course={course} />
-        <ChatView course={course} />
+      <section aria-label={tool === "quiz" ? "Quiz" : "Conversation"} className="flex min-w-0 flex-1 flex-col">
+        <TopBar course={course} tool={tool} />
+        {tool === "quiz" ? <QuizView course={course} /> : <ChatView course={course} />}
       </section>
 
       {focused && wide && (
@@ -130,7 +142,40 @@ function Workspace({ course }: { course: Course }) {
   );
 }
 
-function TopBar({ course }: { course: Course }) {
+export type Tool = "chat" | "quiz";
+
+/** Which study tool the centre shows: ?tool=quiz, otherwise chat. */
+export function toolFrom(params: URLSearchParams): Tool {
+  return params.get("tool") === "quiz" ? "quiz" : "chat";
+}
+
+const TOOLS: { id: Tool; label: string; icon: typeof MessageSquare }[] = [
+  { id: "chat", label: "Chat", icon: MessageSquare },
+  { id: "quiz", label: "Quiz", icon: ListChecks },
+];
+
+function ToolSwitch({ courseId, tool }: { courseId: string; tool: Tool }) {
+  return (
+    <nav aria-label="Study tools" className="flex shrink-0 items-center gap-0.5 rounded-lg bg-muted p-0.5">
+      {TOOLS.map(({ id, label, icon: Icon }) => (
+        <Link
+          key={id}
+          href={id === "chat" ? `/courses/${courseId}` : `/courses/${courseId}?tool=${id}`}
+          aria-current={tool === id ? "page" : undefined}
+          className={cn(
+            "flex h-7 items-center gap-1.5 rounded-md px-2.5 text-sm text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring [&_svg]:size-3.5",
+            tool === id && "bg-background font-medium text-foreground shadow-sm",
+          )}
+        >
+          <Icon aria-hidden />
+          {label}
+        </Link>
+      ))}
+    </nav>
+  );
+}
+
+function TopBar({ course, tool }: { course: Course; tool: Tool }) {
   const router = useRouter();
   const dispatch = useAppDispatch();
   const conversationId = useSearchParams().get("c");
@@ -155,18 +200,24 @@ function TopBar({ course }: { course: Course }) {
 
   return (
     <div className="flex h-12 shrink-0 items-center justify-between gap-3 border-b px-4">
-      <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-1 text-sm text-muted-foreground">
-        <Link href="/dashboard" className="shrink-0 hover:text-foreground">
-          Courses
-        </Link>
-        <ChevronRight className="size-3.5 shrink-0" aria-hidden />
-        <span aria-current="page" className="truncate font-medium text-foreground">
-          {course.title}
-        </span>
-      </nav>
+      <div className="flex min-w-0 items-center gap-3">
+        <nav
+          aria-label="Breadcrumb"
+          className="flex min-w-0 items-center gap-1 text-sm text-muted-foreground max-md:hidden"
+        >
+          <Link href="/dashboard" className="shrink-0 hover:text-foreground">
+            Courses
+          </Link>
+          <ChevronRight className="size-3.5 shrink-0" aria-hidden />
+          <span aria-current="page" className="truncate font-medium text-foreground">
+            {course.title}
+          </span>
+        </nav>
+        <ToolSwitch courseId={course.id} tool={tool} />
+      </div>
 
       <div className="flex shrink-0 items-center gap-1">
-        {conversationId && (
+        {tool === "chat" && conversationId && (
           <Button variant="ghost" size="sm" onClick={newChat} disabled={streaming}>
             <SquarePen />
             <span className="max-sm:sr-only">New chat</span>

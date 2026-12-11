@@ -52,7 +52,6 @@ describe("starterQuestions", () => {
     expect(starterQuestions("bio_ch4_cells.pdf").map((starter) => starter.text)).toEqual([
       "Summarise the main ideas in bio_ch4_cells",
       "What are the key terms in bio_ch4_cells, and what do they mean?",
-      "Quiz me with three questions on bio_ch4_cells",
     ]);
   });
 });

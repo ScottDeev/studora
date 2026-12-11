@@ -87,7 +87,8 @@ export function createApiClient(options: ApiClientOptions) {
   return {
     request,
     get: <T>(path: string, schema?: z.ZodType<T>, signal?: AbortSignal) => request(path, { schema, signal }),
-    post: <T>(path: string, body?: unknown, schema?: z.ZodType<T>) => request(path, { method: "POST", body, schema }),
+    post: <T>(path: string, body?: unknown, schema?: z.ZodType<T>, signal?: AbortSignal) =>
+      request(path, { method: "POST", body, schema, signal }),
     delete: (path: string) => request<void>(path, { method: "DELETE" }),
   };
 }

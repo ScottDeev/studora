@@ -44,7 +44,7 @@ function NotFoundNotice({ text, reason }: { text: string; reason: DoneEvent["abs
 }
 
 /** The cited passages under an answer, as buttons that open the source panel. */
-function SourceList({ sources }: { sources: Source[] }) {
+export function SourceList({ sources }: { sources: Source[] }) {
   const dispatch = useAppDispatch();
   const focused = useAppSelector((state) => state.chat.focusedSource);
   if (!sources.length) return null;

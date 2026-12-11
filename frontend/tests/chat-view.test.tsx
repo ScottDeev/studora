@@ -84,6 +84,11 @@ describe("ChatView", () => {
       await screen.findByRole("button", { name: "Summarise the main ideas in bio_ch4_cells" }),
     ).toBeInTheDocument();
     expect(screen.getByText(/Ask anything about your 1 ready document/)).toBeInTheDocument();
+    // Testing yourself is the quiz's job, not chat's.
+    expect(screen.getByRole("link", { name: "Test yourself with a quiz on this course" })).toHaveAttribute(
+      "href",
+      "/courses/c1?tool=quiz",
+    );
   });
 
   it("streams a cited answer, opens the passage, and moves to the new conversation's URL", async () => {
