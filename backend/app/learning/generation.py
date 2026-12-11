@@ -15,6 +15,7 @@ from app.core.config import get_settings
 from app.llm.client import JSON_REJECTED, LLMClient, LLMResponse, Message
 from app.rag.prompts import format_sources
 from app.rag.vector_store import Passage
+from app.rag.answering import Citation
 
 logger = logging.getLogger(__name__)
 
@@ -52,6 +53,19 @@ def same_text(text: str) -> str:
     """Text compared for repeats: case, spacing and end punctuation don't make two texts different."""
     return " ".join(text.split()).casefold().rstrip(".?!")
 
+def source_problem(numbers: list[int], passage_count: int) -> str | None:
+    """Why an item's passage numbers can't be trusted, or None. It must cite at least one passage it was given."""
+    if not numbers:
+        return "cites no passage"
+    for number in numbers:
+        if not 1 <= number <= passage_count:
+            return f"cites passage {number}, which it wasn't given"
+    return None
+
+
+def cite(numbers: list[int], passages: list[Passage]) -> list[Citation]:
+    """The cited passages, each once in the order first cited, with document, pages and text. Check them first."""
+    return [Citation(number=n, **passages[n - 1].model_dump()) for n in dict.fromkeys(numbers)]
 
 def learning_client() -> LLMClient:
     """The configured model, with room for a whole set of items (and its reasoning) in one reply."""

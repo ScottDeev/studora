@@ -3,7 +3,7 @@ import random
 
 from pydantic import BaseModel, Field
 
-from app.learning.generation import Generated, Tool, generate, same_text
+from app.learning.generation import Generated, Tool, cite, generate, same_text, source_problem
 from app.llm.client import LLMClient, LLMResponse
 from app.rag.answering import Citation
 from app.rag.vector_store import Passage
@@ -59,12 +59,7 @@ def problem(draft: DraftQuestion, passage_count: int) -> str | None:
         return "an empty option"
     if len({same_text(option) for option in options}) < len(options):
         return "options repeat"
-    if not draft.sources:
-        return "cites no passage"
-    for number in draft.sources:
-        if not 1 <= number <= passage_count:
-            return f"cites passage {number}, which it wasn't given"
-    return None
+    return source_problem(draft.sources, passage_count)
 
 
 def check_quiz(draft: DraftQuiz, passages: list[Passage], rng: random.Random | None = None) -> QuizCheck:
@@ -85,14 +80,13 @@ def check_quiz(draft: DraftQuiz, passages: list[Passage], rng: random.Random | N
         correct = question.correct_answer.strip()
         options = [correct, *(answer.strip() for answer in question.wrong_answers)]
         rng.shuffle(options)       # models put the right answer first far too often
-        numbers = list(dict.fromkeys(question.sources))   # each passage once, in the order cited
         kept.append(
             QuizQuestion(
                 question=question.question.strip(),
                 options=options,
                 correct_option=options.index(correct),
                 explanation=question.explanation.strip(),
-                sources=[Citation(number=n, **passages[n - 1].model_dump()) for n in numbers],
+                                sources=cite(question.sources, passages),
             )
         )
     return QuizCheck(questions=kept, rejected=rejected)
