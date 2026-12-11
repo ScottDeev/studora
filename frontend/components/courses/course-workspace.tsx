@@ -2,6 +2,7 @@
 
 import {
   ChevronRight,
+  Layers,
   ListChecks,
   MessageSquare,
   MoreHorizontal,
@@ -16,6 +17,7 @@ import { useEffect, useState, type ReactNode } from "react";
 
 import { ErrorState } from "@/components/app/error-state";
 import { ChatView } from "@/components/chat/chat-view";
+import { FlashcardsView } from "@/components/flashcards/flashcards-view";
 import { QuizView } from "@/components/quiz/quiz-view";
 import { SourceViewer } from "@/components/chat/source-viewer";
 import { CourseRail } from "@/components/courses/course-rail";
@@ -119,9 +121,15 @@ function Workspace({ course }: { course: Course }) {
         <CourseRail courseId={course.id} />
       </aside>
 
-      <section aria-label={tool === "quiz" ? "Quiz" : "Conversation"} className="flex min-w-0 flex-1 flex-col">
+      <section aria-label={TOOL_LABELS[tool]} className="flex min-w-0 flex-1 flex-col">
         <TopBar course={course} tool={tool} />
-        {tool === "quiz" ? <QuizView course={course} /> : <ChatView course={course} />}
+        {tool === "quiz" ? (
+          <QuizView course={course} />
+        ) : tool === "flashcards" ? (
+          <FlashcardsView course={course} />
+        ) : (
+          <ChatView course={course} />
+        )}
       </section>
 
       {focused && wide && (
@@ -142,17 +150,21 @@ function Workspace({ course }: { course: Course }) {
   );
 }
 
-export type Tool = "chat" | "quiz";
+export type Tool = "chat" | "quiz" | "flashcards";
 
-/** Which study tool the centre shows: ?tool=quiz, otherwise chat. */
+/** Which study tool the centre shows: ?tool=quiz or ?tool=flashcards, otherwise chat. */
 export function toolFrom(params: URLSearchParams): Tool {
-  return params.get("tool") === "quiz" ? "quiz" : "chat";
+  const tool = params.get("tool");
+  return tool === "quiz" || tool === "flashcards" ? tool : "chat";
 }
 
 const TOOLS: { id: Tool; label: string; icon: typeof MessageSquare }[] = [
   { id: "chat", label: "Chat", icon: MessageSquare },
   { id: "quiz", label: "Quiz", icon: ListChecks },
+  { id: "flashcards", label: "Cards", icon: Layers },
 ];
+
+const TOOL_LABELS: Record<Tool, string> = { chat: "Conversation", quiz: "Quiz", flashcards: "Flashcards" };
 
 function ToolSwitch({ courseId, tool }: { courseId: string; tool: Tool }) {
   return (

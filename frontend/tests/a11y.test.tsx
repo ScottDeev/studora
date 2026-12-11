@@ -158,4 +158,46 @@ describe("accessibility (axe)", () => {
     await screen.findByRole("button", { name: "See results" });
     expect(await violations(container)).toEqual([]);
   });
+
+  it("the flashcards setup, reached through the workspace's tool switch", async () => {
+    search = new URLSearchParams("tool=flashcards");
+    const { container } = renderWithProviders(
+      <UploadProvider>
+        <CourseWorkspace />
+      </UploadProvider>,
+    );
+    await screen.findByRole("heading", { name: "Flashcards" });
+    expect(screen.getByRole("link", { name: "Cards" })).toHaveAttribute("aria-current", "page");
+    expect(await violations(container)).toEqual([]);
+  });
+
+  it("a flashcard with its answer shown", async () => {
+    search = new URLSearchParams("tool=flashcards");
+    const { container } = renderWithProviders(
+      <UploadProvider>
+        <CourseWorkspace />
+      </UploadProvider>,
+      {
+        ...signedInState,
+        flashcards: {
+          settings: {},
+          sessions: {
+            c1: {
+              topic: "cells",
+              cards: [
+                { front: "Which organelle makes most of a cell's ATP?", back: "Mitochondria.", sources: [SOURCE] },
+              ],
+              marks: [null],
+              round: [0],
+              position: 0,
+              flipped: true,
+              roundNumber: 1,
+            },
+          },
+        },
+      },
+    );
+    await screen.findByRole("button", { name: "Knew it" });
+    expect(await violations(container)).toEqual([]);
+  });
 });

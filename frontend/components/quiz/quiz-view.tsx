@@ -1,17 +1,18 @@
 "use client";
 
-import { useMutation } from "@tanstack/react-query";
-import { CircleCheck, CircleX, ListChecks, Loader2, RotateCw, SlidersHorizontal, X } from "lucide-react";
-import { useEffect, useId, useRef, useState, type FormEvent } from "react";
+import { CircleCheck, CircleX, ListChecks, RotateCw, SlidersHorizontal } from "lucide-react";
+import { useEffect, useRef } from "react";
 
 import { SourceList } from "@/components/chat/messages";
-import { CourseMonogram } from "@/components/courses/course-card";
+import {
+  Generating,
+  isTyping,
+  ToolSetup,
+  toolErrorMessage,
+  useCancellableGeneration,
+} from "@/components/learning/tool-setup";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Progress } from "@/components/ui/progress";
-import { useDocuments } from "@/hooks/use-documents";
-import { describeError } from "@/lib/api/errors";
-import { ApiError } from "@/lib/api/http";
 import { learningToolsApi } from "@/lib/api/learning-tools";
 import type { Course, QuizSettings } from "@/lib/api/schemas";
 import { useAppDispatch, useAppSelector } from "@/lib/store";
@@ -29,49 +30,34 @@ const COUNTS = [3, 5, 10] as const;
 const DEFAULT_SETTINGS: QuizSettings = { topic: null, count: 5 };
 const LETTERS = ["A", "B", "C", "D", "E", "F"];
 
-/** What to say when a quiz couldn't be made. The API's own wording for 4xx; plain words otherwise. */
-export function quizErrorMessage(error: unknown): string {
-  if (error instanceof ApiError && error.status === 502) {
-    return "Couldn't write good enough questions this time. Try again, or pick a topic.";
-  }
-  return describeError(error).description;
-}
-
-function isTyping(target: EventTarget | null) {
-  const element = target as HTMLElement | null;
-  return !!element && (element.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(element.tagName));
-}
-
 /** The centre column in quiz mode: set one up, take it a question at a time, then see how it went. */
 export function QuizView({ course }: { course: Course }) {
   const dispatch = useAppDispatch();
   const attempt = useAppSelector((state) => state.quiz.attempts[course.id]);
   const lastSettings = useAppSelector((state) => state.quiz.settings[course.id]) ?? DEFAULT_SETTINGS;
-  const controller = useRef<AbortController | null>(null);
-
-  const generate = useMutation({
-    mutationFn: (settings: QuizSettings) => {
-      controller.current = new AbortController();
-      return learningToolsApi.quiz(course.id, settings, controller.current.signal);
-    },
-    onSuccess: (quiz, settings) => dispatch(quizStarted({ courseId: course.id, quiz, settings })),
-  });
-
-  function cancel() {
-    controller.current?.abort(); // the server may finish anyway; its quiz is simply not shown
-    generate.reset();
-  }
+  const { mutation: generate, cancel } = useCancellableGeneration(
+    (settings, signal) => learningToolsApi.quiz(course.id, settings, signal),
+    (quiz, settings) => dispatch(quizStarted({ courseId: course.id, quiz, settings })),
+  );
+  const error = generate.isError ? toolErrorMessage(generate.error, "questions") : null;
 
   let content;
   if (generate.isPending) {
-    content = <Generating settings={generate.variables} onCancel={cancel} />;
+    content = <Generating noun="questions" settings={generate.variables} onCancel={cancel} />;
   } else if (!attempt) {
     content = (
-      <QuizSetup
+      <ToolSetup
         course={course}
+        title="Quiz yourself"
+        intro={`Multiple-choice questions from ${course.title}. Every answer shows the page it came from.`}
+        noun="questions"
+        counts={COUNTS}
         initial={lastSettings}
+        startLabel="Start quiz"
+        startIcon={ListChecks}
+        needsDocument="A quiz needs at least one ready document. Add a PDF in Sources."
         onStart={(settings) => generate.mutate(settings)}
-        error={generate.isError ? quizErrorMessage(generate.error) : null}
+        error={error}
       />
     );
   } else if (attempt.current >= attempt.questions.length) {
@@ -83,7 +69,7 @@ export function QuizView({ course }: { course: Course }) {
           generate.reset();
           dispatch(quizEnded({ courseId: course.id }));
         }}
-        error={generate.isError ? quizErrorMessage(generate.error) : null}
+        error={error}
       />
     );
   } else {
@@ -93,131 +79,6 @@ export function QuizView({ course }: { course: Course }) {
   return (
     <div className="min-h-0 flex-1 overflow-y-auto">
       <div className="mx-auto flex w-full max-w-3xl flex-col gap-8 px-6 py-8">{content}</div>
-    </div>
-  );
-}
-
-function QuizSetup({
-  course,
-  initial,
-  onStart,
-  error,
-}: {
-  course: Course;
-  initial: QuizSettings;
-  onStart: (settings: QuizSettings) => void;
-  error: string | null;
-}) {
-  const documents = useDocuments(course.id);
-  const [topic, setTopic] = useState(initial.topic ?? "");
-  const [count, setCount] = useState(initial.count);
-  const topicId = useId();
-  const ready = documents.data?.some((document) => document.processingStatus === "completed") ?? false;
-
-  function submit(event: FormEvent) {
-    event.preventDefault();
-    if (!ready) return;
-    onStart({ topic: topic.trim() || null, count });
-  }
-
-  return (
-    <div className="flex animate-in flex-col gap-8 duration-200 fade-in">
-      <div className="flex items-start gap-4">
-        <CourseMonogram title={course.title} className="size-12 text-lg" />
-        <div className="min-w-0">
-          <h1 className="text-2xl font-semibold tracking-tight">Quiz yourself</h1>
-          <p className="mt-1 text-muted-foreground">
-            Multiple-choice questions from {course.title}. Every answer shows the page it came from.
-          </p>
-        </div>
-      </div>
-
-      <form onSubmit={submit} className="flex flex-col gap-6 rounded-xl border bg-card p-5">
-        <div className="flex flex-col gap-2">
-          <label htmlFor={topicId} className="text-sm font-medium">
-            Topic <span className="font-normal text-muted-foreground">(optional)</span>
-          </label>
-          <Input
-            id={topicId}
-            value={topic}
-            onChange={(event) => setTopic(event.target.value)}
-            maxLength={200}
-            placeholder="e.g. cellular respiration"
-            aria-describedby={`${topicId}-hint`}
-          />
-          <p id={`${topicId}-hint`} className="text-xs text-muted-foreground">
-            Leave it empty for questions from across the whole course.
-          </p>
-        </div>
-
-        <fieldset className="flex flex-col gap-2">
-          <legend className="mb-2 text-sm font-medium">Number of questions</legend>
-          <div className="flex gap-2">
-            {COUNTS.map((option) => (
-              <label
-                key={option}
-                className={cn(
-                  "flex h-9 min-w-12 cursor-pointer items-center justify-center rounded-lg border px-3 text-sm tabular-nums transition-colors has-focus-visible:ring-3 has-focus-visible:ring-ring/50",
-                  count === option ? "border-primary bg-primary/10 font-medium text-foreground" : "hover:bg-accent",
-                )}
-              >
-                <input
-                  type="radio"
-                  name="count"
-                  value={option}
-                  checked={count === option}
-                  onChange={() => setCount(option)}
-                  className="sr-only"
-                />
-                {option}
-              </label>
-            ))}
-          </div>
-        </fieldset>
-
-        {error && (
-          <p role="alert" className="text-sm text-destructive">
-            {error}
-          </p>
-        )}
-
-        <div className="flex flex-wrap items-center gap-3">
-          <Button type="submit" disabled={!ready}>
-            <ListChecks />
-            Start quiz
-          </Button>
-          {documents.isSuccess && !ready && (
-            <p className="text-sm text-muted-foreground">
-              A quiz needs at least one ready document. Add a PDF in Sources.
-            </p>
-          )}
-        </div>
-      </form>
-    </div>
-  );
-}
-
-function Generating({ settings, onCancel }: { settings: QuizSettings | undefined; onCancel: () => void }) {
-  const what = settings?.topic ? `on “${settings.topic}”` : "from across your course";
-  // "Start quiz" has just gone; focus the message, so a screen reader says what's happening.
-  const message = useRef<HTMLParagraphElement>(null);
-  useEffect(() => message.current?.focus(), []);
-  return (
-    <div
-      aria-busy
-      className="flex animate-in flex-col items-center gap-4 rounded-xl border border-dashed px-6 py-16 text-center duration-200 fade-in"
-    >
-      <Loader2 className="size-6 animate-spin text-primary" aria-hidden />
-      <div className="flex flex-col gap-1">
-        <p ref={message} tabIndex={-1} className="font-medium outline-none">
-          Writing {settings?.count ?? ""} questions {what}…
-        </p>
-        <p className="text-sm text-muted-foreground">This usually takes 10–30 seconds.</p>
-      </div>
-      <Button variant="ghost" size="sm" onClick={onCancel}>
-        <X />
-        Cancel
-      </Button>
     </div>
   );
 }

@@ -99,3 +99,17 @@ export type Quiz = z.infer<typeof quizSchema>;
 
 /** What a quiz is made from: the whole course, or a topic in it. */
 export type QuizSettings = { topic: string | null; count: number };
+
+/** One checked flashcard: a prompt to recall from, and its answer (answer first, then brief context). */
+export const flashcardSchema = z.object({
+  front: z.string(),
+  back: z.string(),
+  sources: z.array(sourceSchema),
+});
+export type Flashcard = z.infer<typeof flashcardSchema>;
+
+export const deckSchema = z.object({
+  topic: z.string().nullable(),
+  cards: z.array(flashcardSchema).min(1),
+});
+export type Deck = z.infer<typeof deckSchema>;
