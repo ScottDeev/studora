@@ -1,0 +1,2 @@
+# pnpm writes this itself; formatting it would rewrite every line on the next install.
+pnpm-lock.yaml

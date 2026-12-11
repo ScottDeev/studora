@@ -96,7 +96,7 @@ export function ChatView({ course }: { course: Course }) {
           ) : conversationId && conversation.isError ? (
             <ConversationError error={conversation.error} courseId={course.id} retry={() => conversation.refetch()} />
           ) : hasThread ? (
-            <>
+            <div className="flex animate-in flex-col gap-8 duration-200 fade-in">
               {messages.map((message) =>
                 message.role === "user" ? (
                   <UserMessage key={message.id} content={message.content} />
@@ -110,8 +110,9 @@ export function ChatView({ course }: { course: Course }) {
                   />
                 ),
               )}
+              {/* Only the turn being asked slides in; its saved copy takes over in place, without a second entrance. */}
               {showStreamTurn && (
-                <>
+                <div className="flex animate-in flex-col gap-8 duration-200 fade-in slide-in-from-bottom-2">
                   <UserMessage content={stream.question} />
                   <AssistantMessage
                     content={stream.answer}
@@ -122,9 +123,9 @@ export function ChatView({ course }: { course: Course }) {
                     status={stream.status === "idle" ? "done" : stream.status}
                     error={stream.error}
                   />
-                </>
+                </div>
               )}
-            </>
+            </div>
           ) : (
             <Welcome course={course} readyCount={ready.length} firstReady={firstReady?.fileName} onPick={ask} />
           )}

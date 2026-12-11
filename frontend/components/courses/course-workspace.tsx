@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronRight, Files, MoreHorizontal, SearchX, SquarePen, Trash2 } from "lucide-react";
+import { ChevronRight, MoreHorizontal, PanelLeft, SearchX, SquarePen, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
@@ -8,8 +8,8 @@ import { useEffect, useState, type ReactNode } from "react";
 import { ErrorState } from "@/components/app/error-state";
 import { ChatView } from "@/components/chat/chat-view";
 import { SourceViewer } from "@/components/chat/source-viewer";
+import { CourseRail } from "@/components/courses/course-rail";
 import { DeleteCourseDialog } from "@/components/courses/delete-course-dialog";
-import { SourcesPanel, useCourseUploads } from "@/components/documents/sources-panel";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -85,10 +85,9 @@ export function CourseWorkspace() {
   return <Workspace course={course.data} />;
 }
 
-/** Three panes: sources on the left, the conversation in the centre, the cited passage on the right. */
+/** Three panes: chats and sources on the left, the conversation in the centre, the cited passage on the right. */
 function Workspace({ course }: { course: Course }) {
   const documents = useDocuments(course.id);
-  const uploads = useCourseUploads(course.id);
   useProcessingToasts(documents.data);
   const focused = useAppSelector((state) => state.chat.focusedSource);
   const dispatch = useAppDispatch();
@@ -104,17 +103,20 @@ function Workspace({ course }: { course: Course }) {
     <div className="flex h-[calc(100dvh-3.5rem)]">
       <title>{`${course.title} · Studora`}</title>
 
-      <aside aria-label="Sources" className="hidden w-80 shrink-0 flex-col border-r bg-sidebar lg:flex">
-        <SourcesPanel courseId={course.id} />
+      <aside aria-label="Chats and sources" className="hidden w-80 shrink-0 flex-col border-r bg-sidebar lg:flex">
+        <CourseRail courseId={course.id} />
       </aside>
 
       <section aria-label="Conversation" className="flex min-w-0 flex-1 flex-col">
-        <TopBar course={course} sourceCount={(documents.data?.length ?? 0) + uploads.length} />
+        <TopBar course={course} />
         <ChatView course={course} />
       </section>
 
       {focused && wide && (
-        <aside aria-label="Cited passage" className="flex w-96 shrink-0 flex-col border-l bg-sidebar">
+        <aside
+          aria-label="Cited passage"
+          className="flex w-96 shrink-0 animate-in flex-col border-l bg-sidebar duration-200 fade-in slide-in-from-right-4"
+        >
           <SourceViewer source={focused} onClose={() => dispatch(sourceClosed())} />
         </aside>
       )}
@@ -128,17 +130,27 @@ function Workspace({ course }: { course: Course }) {
   );
 }
 
-function TopBar({ course, sourceCount }: { course: Course; sourceCount: number }) {
+function TopBar({ course }: { course: Course }) {
   const router = useRouter();
   const dispatch = useAppDispatch();
-  const inConversation = useSearchParams().has("c");
+  const conversationId = useSearchParams().get("c");
   const streaming = useAppSelector((state) => state.chat.stream.status === "streaming");
   const counts = useCourseCounts()?.get(course.id);
   const [confirmOpen, setConfirmOpen] = useState(false);
+  const [railOpen, setRailOpen] = useState(false);
+
+  // Picking a chat in the mobile rail opens it: the sheet has done its job. (Adjusting state during
+  // render, React's documented pattern for "reset when a value changes", rather than an effect.)
+  const [openedFor, setOpenedFor] = useState(conversationId);
+  if (openedFor !== conversationId) {
+    setOpenedFor(conversationId);
+    setRailOpen(false);
+  }
 
   function newChat() {
     dispatch(streamCleared());
     router.push(`/courses/${course.id}`);
+    document.getElementById("question")?.focus(); // straight on to the next question
   }
 
   return (
@@ -154,24 +166,24 @@ function TopBar({ course, sourceCount }: { course: Course; sourceCount: number }
       </nav>
 
       <div className="flex shrink-0 items-center gap-1">
-        {inConversation && (
+        {conversationId && (
           <Button variant="ghost" size="sm" onClick={newChat} disabled={streaming}>
             <SquarePen />
-            New chat
+            <span className="max-sm:sr-only">New chat</span>
           </Button>
         )}
 
-        {/* Below lg the sources rail is hidden; it opens as a sheet instead. */}
-        <Sheet>
+        {/* Below lg the rail is hidden; it opens as a sheet instead. */}
+        <Sheet open={railOpen} onOpenChange={setRailOpen}>
           <SheetTrigger asChild>
             <Button variant="outline" size="sm" className="lg:hidden">
-              <Files />
-              Sources{sourceCount > 0 && <span className="text-muted-foreground tabular-nums">{sourceCount}</span>}
+              <PanelLeft />
+              <span className="max-sm:sr-only">Chats &amp; sources</span>
             </Button>
           </SheetTrigger>
-          <SheetContent side="left" className="w-80 gap-0 p-0">
-            <SheetTitle className="sr-only">Sources</SheetTitle>
-            <SourcesPanel courseId={course.id} />
+          <SheetContent side="left" className="w-[min(20rem,85vw)] gap-0 p-0">
+            <SheetTitle className="sr-only">Chats and sources</SheetTitle>
+            <CourseRail courseId={course.id} />
           </SheetContent>
         </Sheet>
 

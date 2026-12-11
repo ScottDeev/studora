@@ -45,7 +45,7 @@ describe("CourseDashboard", () => {
   it("lists courses newest first with their counts", async () => {
     serve();
     renderWithProviders(<CourseDashboard />);
-    const titles = await screen.findAllByRole("heading", { level: 3 });
+    const titles = await screen.findAllByRole("heading", { level: 2 });
     expect(titles.map((title) => title.textContent)).toEqual(["Biology", "Algebra"]);
     const biology = screen.getByRole("link", { name: /Biology/ });
     expect(biology).toHaveAttribute("href", "/courses/new");

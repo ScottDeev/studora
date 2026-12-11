@@ -52,7 +52,7 @@ export function CourseCard({
         <div className="flex items-start gap-3 pr-8">
           <CourseMonogram title={course.title} />
           <div className="min-w-0">
-            <h3 className="truncate font-medium">{course.title}</h3>
+            <h2 className="truncate font-medium">{course.title}</h2>
             <p className="text-xs text-muted-foreground">
               {now === null ? " " : `Updated ${timeAgo(course.updatedAt, now)}`}
             </p>

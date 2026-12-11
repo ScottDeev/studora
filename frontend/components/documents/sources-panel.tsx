@@ -10,13 +10,17 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useDocuments } from "@/hooks/use-documents";
 import { describeError } from "@/lib/api/errors";
-import { useAppSelector } from "@/lib/store";
+import { useAppDispatch, useAppSelector } from "@/lib/store";
+import { setRailTab } from "@/lib/store/ui-slice";
 
-/** Hand files to the upload queue; explain any it refuses. */
+/** Hand files to the upload queue; explain any it refuses, and show the rest uploading in the rail. */
 export function useAddFiles(courseId: string) {
   const manager = useUploadManager();
+  const dispatch = useAppDispatch();
   return (files: File[]) => {
-    for (const reason of manager.add(courseId, files)) toast.error("Can't upload that file", { description: reason });
+    const refused = manager.add(courseId, files);
+    for (const reason of refused) toast.error("Can't upload that file", { description: reason });
+    if (refused.length < files.length) dispatch(setRailTab("sources"));
   };
 }
 
@@ -25,7 +29,7 @@ export function useCourseUploads(courseId: string) {
   return useAppSelector((state) => state.uploads.items.filter((item) => item.courseId === courseId), shallowEqual);
 }
 
-/** The left rail: a drop zone, uploads in flight, then the course's documents with live status. */
+/** The rail's Sources tab: a drop zone, uploads in flight, then the course's documents with live status. */
 export function SourcesPanel({ courseId }: { courseId: string }) {
   const documents = useDocuments(courseId);
   const uploads = useCourseUploads(courseId);
@@ -34,11 +38,6 @@ export function SourcesPanel({ courseId }: { courseId: string }) {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="flex items-center justify-between px-4 pt-4 pb-3">
-        <h2 className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">Sources</h2>
-        {total > 0 && <span className="text-xs text-muted-foreground tabular-nums">{total}</span>}
-      </div>
-
       <div className="px-4 pb-3">
         <Dropzone onFiles={addFiles} />
       </div>

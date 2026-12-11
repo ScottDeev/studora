@@ -43,6 +43,7 @@ export const conversationsApi = {
     api.get(byCourse("/conversations", courseId), z.array(conversationSchema), signal),
   get: (id: string, signal?: AbortSignal) =>
     api.get(`/conversations/${encodeURIComponent(id)}`, conversationDetailSchema, signal),
+  remove: (id: string) => api.delete(`/conversations/${encodeURIComponent(id)}`),
 };
 
 export type CourseCounts = { documents: number; conversations: number; processing: number };

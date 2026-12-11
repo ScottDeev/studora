@@ -7,9 +7,13 @@ export type UiState = {
   commandOpen: boolean;
   /** The new-course dialog, opened from the dashboard or the palette. */
   createCourseOpen: boolean;
+  /** Which list the course rail shows; shared by the docked rail and the mobile sheet. */
+  railTab: RailTab;
 };
 
-const initialState: UiState = { sidebarOpen: true, commandOpen: false, createCourseOpen: false };
+export type RailTab = "chats" | "sources";
+
+const initialState: UiState = { sidebarOpen: true, commandOpen: false, createCourseOpen: false, railTab: "chats" };
 
 export const uiSlice = createSlice({
   name: "ui",
@@ -31,7 +35,11 @@ export const uiSlice = createSlice({
       state.createCourseOpen = action.payload;
       if (action.payload) state.commandOpen = false; // the palette hands over to the dialog
     },
+    setRailTab(state, action: PayloadAction<RailTab>) {
+      state.railTab = action.payload;
+    },
   },
 });
 
-export const { toggleSidebar, setSidebarOpen, setCommandOpen, toggleCommand, setCreateCourseOpen } = uiSlice.actions;
+export const { toggleSidebar, setSidebarOpen, setCommandOpen, toggleCommand, setCreateCourseOpen, setRailTab } =
+  uiSlice.actions;

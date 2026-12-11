@@ -11,9 +11,18 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
     <Suspense fallback={<AppSkeleton />}>
       <AuthGate fallback={<AppSkeleton />}>
         <UploadProvider>
+          {/* First stop for keyboard users: past the header, straight to the page. */}
+          <a
+            href="#main"
+            className="sr-only z-50 rounded-md bg-background px-3 py-2 text-sm font-medium shadow-md ring-2 ring-ring focus:not-sr-only focus:fixed focus:top-2 focus:left-2"
+          >
+            Skip to content
+          </a>
           <AppHeader />
           {/* Full width: each page sets its own container (the workspace fills the screen). */}
-          <main className="flex flex-1 flex-col">{children}</main>
+          <main id="main" tabIndex={-1} className="flex flex-1 flex-col outline-none">
+            {children}
+          </main>
         </UploadProvider>
       </AuthGate>
     </Suspense>

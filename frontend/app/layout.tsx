@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 
 import { Providers } from "./providers";
@@ -11,6 +11,9 @@ export const metadata: Metadata = {
   title: { default: "Studora", template: "%s · Studora" },
   description: "Answers from your own course materials, with the page they came from.",
 };
+
+// When the on-screen keyboard opens, shrink the page (and 100dvh) so the question box stays above it.
+export const viewport: Viewport = { interactiveWidget: "resizes-content" };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (

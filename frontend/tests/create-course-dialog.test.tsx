@@ -21,7 +21,7 @@ beforeEach(() => vi.clearAllMocks());
 function renderOpen() {
   return renderWithProviders(<CreateCourseDialog />, {
     ...signedInState,
-    ui: { sidebarOpen: true, commandOpen: false, createCourseOpen: true },
+    ui: { sidebarOpen: true, commandOpen: false, createCourseOpen: true, railTab: "chats" },
   });
 }
 
