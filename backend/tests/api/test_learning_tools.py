@@ -1,0 +1,162 @@
+import litellm
+import pytest
+from fastapi.testclient import TestClient
+
+from app.api.dependencies import get_course_repository, get_document_search, get_learning_llm, get_vector_store
+from app.learning.quiz import DraftQuestion, DraftQuiz
+from app.llm.client import LLMResponse
+from app.main import create_app
+from app.rag.vector_store import Passage, SearchResult
+from app.repositories.courses import InMemoryCourseRepository
+
+ALICE = {"Authorization": "Bearer dev:alice"}
+BOB = {"Authorization": "Bearer dev:bob"}
+
+PASSAGE = Passage(text="Mitochondria make ATP.", document_id="bio", document_name="bio.pdf", page_start=11,
+                  page_end=11, chunk_index=15)
+
+
+class FakeStore:
+    def __init__(self, passages):
+        self.items = passages
+        self.asked = []
+
+    def passages(self, owner_id, course_id, document_ids=None):
+        self.asked.append((owner_id, course_id))
+        return self.items
+
+
+class FakeSearch:
+    def __init__(self, results):
+        self.results = results
+        self.queries = []
+
+    def retriever(self, owner_id, course_id=None):
+        def retrieve(query, k):
+            self.queries.append((owner_id, course_id, query))
+            return self.results[:k]
+
+        return retrieve
+
+
+class FakeLLM:
+    """Replies with the given quiz JSON, or raises the given error; records what it was sent."""
+
+    def __init__(self, reply=None, error=None):
+        self.reply = reply
+        self.error = error
+        self.calls = []
+
+    def complete(self, messages, response_format=None):
+        self.calls.append(messages)
+        if self.error:
+            raise self.error
+        return LLMResponse(text=self.reply, model="fake", prompt_tokens=900, completion_tokens=400,
+                           latency_seconds=0.0, cost_usd=None)
+
+
+def quiz_reply(*questions: str, sources=(1,)) -> str:
+    return DraftQuiz(questions=[
+        DraftQuestion(sources=list(sources), question=text, correct_answer="Mitochondria",
+                      wrong_answers=["Ribosomes", "The nucleus", "Lysosomes"], explanation="Mitochondria make ATP.")
+        for text in questions
+    ]).model_dump_json()
+
+
+@pytest.fixture
+def courses():
+    repository = InMemoryCourseRepository()
+    repository.create("alice", "Biology")
+    return repository
+
+
+def client_with(courses, store=None, search=None, llm=None):
+    app = create_app()
+    app.dependency_overrides[get_course_repository] = lambda: courses
+    app.dependency_overrides[get_vector_store] = lambda: store or FakeStore([PASSAGE])
+    app.dependency_overrides[get_document_search] = lambda: search or FakeSearch([])
+    app.dependency_overrides[get_learning_llm] = lambda: llm or FakeLLM(quiz_reply("What makes ATP?"))
+    return TestClient(app)
+
+
+def course_id(courses) -> str:
+    return courses.for_owner("alice")[0].id
+
+
+def test_a_quiz_covers_the_course_and_cites_its_passages(courses):
+    store = FakeStore([PASSAGE])
+    llm = FakeLLM(quiz_reply("What makes ATP?", "Which organelle makes ATP?"))
+    response = client_with(courses, store=store, llm=llm).post(
+        "/api/v1/learning-tools/quiz", json={"courseId": course_id(courses), "count": 2}, headers=ALICE)
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["topic"] is None
+    first = body["questions"][0]
+    assert first["question"] == "What makes ATP?"
+    assert first["options"][first["correctOption"]] == "Mitochondria"
+    assert first["sources"] == [{"number": 1, "documentId": "bio", "documentName": "bio.pdf", "pageStart": 11,
+                                 "pageEnd": 11, "text": "Mitochondria make ATP."}]
+    assert len(body["questions"]) == 2
+    assert store.asked == [("alice", course_id(courses))]
+    assert "Mitochondria make ATP." in llm.calls[0][-1]["content"]
+
+
+def test_a_topic_quiz_uses_the_passages_that_match_it(courses):
+    search = FakeSearch([SearchResult(**PASSAGE.model_dump(), score=0.8)])
+    llm = FakeLLM(quiz_reply("What makes ATP?"))
+    response = client_with(courses, search=search, llm=llm).post(
+        "/api/v1/learning-tools/quiz", json={"courseId": course_id(courses), "topic": " cell energy ", "count": 1},
+        headers=ALICE)
+
+    assert response.status_code == 200
+    assert response.json()["topic"] == "cell energy"
+    assert search.queries == [("alice", course_id(courses), "cell energy")]
+    assert "Focus on this topic: cell energy" in llm.calls[0][-1]["content"]
+
+
+def test_a_topic_nothing_matches_is_explained_without_calling_the_model(courses):
+    llm = FakeLLM()
+    search = FakeSearch([SearchResult(**PASSAGE.model_dump(), score=0.1)])
+    response = client_with(courses, search=search, llm=llm).post(
+        "/api/v1/learning-tools/quiz", json={"courseId": course_id(courses), "topic": "football"}, headers=ALICE)
+    assert response.status_code == 422
+    assert "matches that topic" in response.json()["detail"]
+    assert llm.calls == []
+
+
+def test_a_course_without_ready_documents_is_explained(courses):
+    response = client_with(courses, store=FakeStore([])).post(
+        "/api/v1/learning-tools/quiz", json={"courseId": course_id(courses)}, headers=ALICE)
+    assert response.status_code == 422
+    assert response.json()["detail"] == "This course has no ready documents yet. Add a PDF first."
+
+
+def test_another_users_course_is_404_and_reads_nothing(courses):
+    store, llm = FakeStore([PASSAGE]), FakeLLM()
+    response = client_with(courses, store=store, llm=llm).post(
+        "/api/v1/learning-tools/quiz", json={"courseId": course_id(courses)}, headers=BOB)
+    assert response.status_code == 404
+    assert store.asked == [] and llm.calls == []
+
+
+@pytest.mark.parametrize("count", [0, 11])
+def test_the_number_of_questions_is_limited(courses, count):
+    response = client_with(courses).post(
+        "/api/v1/learning-tools/quiz", json={"courseId": course_id(courses), "count": count}, headers=ALICE)
+    assert response.status_code == 422
+
+
+def test_questions_that_never_pass_the_checks_are_a_502_with_a_plain_reason(courses):
+    llm = FakeLLM(quiz_reply("What makes ATP?", sources=(9,)))      # cites a passage it wasn't given, every time
+    response = client_with(courses, llm=llm).post(
+        "/api/v1/learning-tools/quiz", json={"courseId": course_id(courses)}, headers=ALICE)
+    assert response.status_code == 502
+    assert response.json()["detail"] == "The model's questions didn't pass the checks. Try again."
+
+
+def test_a_rate_limited_model_is_a_429(courses):
+    llm = FakeLLM(error=litellm.RateLimitError(message="slow down", model="groq/x", llm_provider="groq"))
+    response = client_with(courses, llm=llm).post(
+        "/api/v1/learning-tools/quiz", json={"courseId": course_id(courses)}, headers=ALICE)
+    assert response.status_code == 429

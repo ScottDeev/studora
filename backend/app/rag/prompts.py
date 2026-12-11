@@ -1,6 +1,6 @@
 """Build grounded prompts: numbered sources the model must answer from and cite."""
-from app.rag.vector_store import SearchResult
-from app.rag.vector_store import Passage, SearchResult
+from app.rag.vector_store import Passage
+
 NOT_FOUND = "I couldn't find this in your course materials."
 GENERAL_KNOWLEDGE = "From general knowledge:"
 NO_SOURCES = "No relevant passages were found in the student's materials."
