@@ -9,7 +9,8 @@ from pydantic import Field, StringConstraints
 from app.api.dependencies import CourseRepositoryDep, DocumentSearchDep, LearningLLMDep, VectorStoreDep
 from app.api.schemas import ApiModel, RequestModel, ResourceId, Source
 from app.core.auth import CurrentUserDep
-from app.learning.generation import QuizError, generate_quiz
+from app.learning.generation import GenerationError
+from app.learning.quiz import generate_quiz
 from app.learning.sampling import spread_sample
 from app.rag.answering import relevant_sources, retrieval_limits
 
@@ -73,7 +74,7 @@ def create_quiz(
 
     try:
         quiz = generate_quiz(passages, llm, request.count, request.topic)
-    except QuizError as error:
+    except GenerationError as error:
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, detail=str(error)) from error
     except litellm.RateLimitError as error:
         raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS,

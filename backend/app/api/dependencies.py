@@ -8,7 +8,7 @@ from app.core.config import get_settings
 from app.core.firebase import get_firestore
 from app.repositories.documents import DocumentRepository, FirestoreDocumentRepository, InMemoryDocumentRepository
 from app.storage import FileStorage, LocalFileStorage
-from app.learning.generation import quiz_client
+from app.learning.generation import learning_client
 from app.llm.client import LLMClient
 from app.rag.search import DocumentSearch
 from app.repositories.courses import CourseRepository, FirestoreCourseRepository, InMemoryCourseRepository
@@ -55,7 +55,7 @@ def get_llm() -> LLMClient:
 
 def get_learning_llm() -> LLMClient:
     """The same model, with room for a whole quiz in one reply."""
-    return quiz_client()
+    return learning_client()
 
 def use_firestore() -> bool:
     return get_settings().data_backend == "firestore"

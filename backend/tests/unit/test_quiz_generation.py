@@ -1,8 +1,8 @@
 import litellm
 import pytest
 
-from app.learning.generation import QUIZ_ATTEMPTS, QuizError, build_quiz_messages, generate_quiz
-from app.learning.quiz import DraftQuestion, DraftQuiz
+from app.learning.generation import ATTEMPTS, GenerationError, build_messages
+from app.learning.quiz import QUIZ, DraftQuestion, DraftQuiz, generate_quiz
 from app.llm.client import LLMResponse
 from app.rag.vector_store import Passage
 
@@ -50,7 +50,7 @@ def user_message(call) -> str:
 
 
 def test_the_request_numbers_the_passages_and_says_how_many_and_on_what():
-    messages = build_quiz_messages(PASSAGES, 3, topic="cell energy")
+    messages = build_messages(QUIZ, PASSAGES, 3, topic="cell energy")
     assert "Spread the questions across the passages" in messages[0]["content"]
     user = messages[1]["content"]
     assert "[1] bio.pdf, p. 11\nMitochondria make ATP." in user
@@ -111,10 +111,10 @@ def test_extra_questions_are_trimmed_to_the_count():
 
 
 def test_no_usable_questions_is_a_quiz_error_after_every_attempt():
-    llm = ScriptedLLM([json_rejected()] * QUIZ_ATTEMPTS)
-    with pytest.raises(QuizError):
+    llm = ScriptedLLM([json_rejected()] * ATTEMPTS)
+    with pytest.raises(GenerationError):
         generate_quiz(PASSAGES, llm, count=3)
-    assert len(llm.calls) == QUIZ_ATTEMPTS
+    assert len(llm.calls) == ATTEMPTS
 
 
 def test_other_provider_errors_are_not_swallowed():
@@ -125,6 +125,6 @@ def test_other_provider_errors_are_not_swallowed():
 
 def test_no_passages_is_a_quiz_error_without_calling_the_model():
     llm = ScriptedLLM([])
-    with pytest.raises(QuizError):
+    with pytest.raises(GenerationError):
         generate_quiz([], llm, count=1)
     assert llm.calls == []
