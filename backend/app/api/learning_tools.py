@@ -1,5 +1,7 @@
-"""Learning tools made from the caller's own course materials. Quizzes first; flashcards and outlines follow."""
+"""Learning tools made from the caller's own course materials: quizzes and flashcards, from a whole course or a topic."""
 import logging
+from collections.abc import Iterator
+from contextlib import contextmanager
 from typing import Annotated
 
 import litellm
@@ -9,24 +11,41 @@ from pydantic import Field, StringConstraints
 from app.api.dependencies import CourseRepositoryDep, DocumentSearchDep, LearningLLMDep, VectorStoreDep
 from app.api.schemas import ApiModel, RequestModel, ResourceId, Source
 from app.core.auth import CurrentUserDep
+from app.learning.flashcards import generate_deck
 from app.learning.generation import GenerationError
 from app.learning.quiz import generate_quiz
 from app.learning.sampling import spread_sample
-from app.rag.answering import relevant_sources, retrieval_limits
+from app.llm.client import LLMResponse
+from app.rag.answering import Citation, relevant_sources, retrieval_limits
+from app.rag.search import DocumentSearch
+from app.rag.vector_store import Passage, VectorStore
+from app.repositories.courses import CourseRepository
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/learning-tools", tags=["learning tools"])
 
 MAX_QUESTIONS = 10
-PASSAGES_PER_QUIZ = 10    # spread across the course: about 4,500 tokens, which leaves room in a free-tier rate limit
+MAX_CARDS = 20            # cards are short, so a deck can be bigger than a quiz for the same tokens
+PASSAGES_PER_SET = 10     # spread across the course: about 4,500 tokens, which leaves room in a free-tier rate limit
 TOPIC_PASSAGES = 8        # the best matches for a topic
 MAX_TOPIC_CHARS = 200
 
+Topic = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=MAX_TOPIC_CHARS)]
 
-class QuizRequest(RequestModel):
+
+class StudyRequest(RequestModel):
+    """What every learning tool is asked: which course, and optionally which topic in it."""
+
     course_id: ResourceId
-    topic: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=MAX_TOPIC_CHARS)] | None = None
+    topic: Topic | None = None
+
+
+class QuizRequest(StudyRequest):
     count: Annotated[int, Field(ge=1, le=MAX_QUESTIONS)] = 5
+
+
+class FlashcardsRequest(StudyRequest):
+    count: Annotated[int, Field(ge=1, le=MAX_CARDS)] = 10
 
 
 class QuizQuestionOut(ApiModel):
@@ -42,6 +61,66 @@ class QuizOut(ApiModel):
     questions: list[QuizQuestionOut]
 
 
+class FlashcardOut(ApiModel):
+    front: str
+    back: str
+    sources: list[Source]
+
+
+class DeckOut(ApiModel):
+    topic: str | None
+    cards: list[FlashcardOut]
+
+
+def choose_passages(
+    request: StudyRequest, owner_id: str, courses: CourseRepository, store: VectorStore, search: DocumentSearch
+) -> list[Passage]:
+    """The passages to write from: the best matches for the topic, or a spread across the whole course.
+
+    Checks the course is the caller's before reading anything, and explains when there's nothing to use.
+    """
+    if courses.get(owner_id, request.course_id) is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Course not found")
+    if request.topic:
+        k, min_score = retrieval_limits(TOPIC_PASSAGES, None)
+        retrieve = search.retriever(owner_id=owner_id, course_id=request.course_id)
+        passages = relevant_sources(retrieve(request.topic, k), min_score)
+        if not passages:
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT,
+                                detail="Nothing in this course's documents matches that topic. Try different words.")
+        return passages
+    passages = spread_sample(store.passages(owner_id, request.course_id), PASSAGES_PER_SET)
+    if not passages:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT,
+                            detail="This course has no ready documents yet. Add a PDF first.")
+    return passages
+
+
+@contextmanager
+def model_errors() -> Iterator[None]:
+    """Turn generation failures into answers the frontend can show: 502 if nothing passed the checks, 429 if busy."""
+    try:
+        yield
+    except GenerationError as error:
+        raise HTTPException(status.HTTP_502_BAD_GATEWAY, detail=str(error)) from error
+    except litellm.RateLimitError as error:
+        raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS,
+                            detail="The model is busy right now. Try again in a minute.") from error
+
+
+def log_usage(tool: str, owner_id: str, request: StudyRequest, asked: int, kept: int, calls: list[LLMResponse]) -> None:
+    logger.info("%s user=%s course=%s asked=%d kept=%d calls=%d prompt=%s completion=%s",
+                tool, owner_id, request.course_id, asked, kept, len(calls),
+                sum(r.prompt_tokens or 0 for r in calls), sum(r.completion_tokens or 0 for r in calls))
+
+
+def sources_out(citations: list[Citation]) -> list[Source]:
+    return [Source.model_validate(citation.model_dump()) for citation in citations]
+
+
+# Plain defs, not async: generation blocks (the model call, and its rate-limit back-off), so FastAPI runs
+# these in a worker thread and other requests carry on.
+
 @router.post("/quiz", response_model=QuizOut)
 def create_quiz(
     request: QuizRequest,
@@ -51,38 +130,11 @@ def create_quiz(
     search: DocumentSearchDep,
     llm: LearningLLMDep,
 ) -> QuizOut:
-    """Multiple-choice questions from one of the caller's courses: across all of it, or on a topic.
-
-    A plain def, not async: generation blocks (the model call, and its rate-limit back-off), so FastAPI
-    runs it in a worker thread and other requests carry on.
-    """
-    if courses.get(user.id, request.course_id) is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Course not found")
-
-    if request.topic:
-        k, min_score = retrieval_limits(TOPIC_PASSAGES, None)
-        retrieve = search.retriever(owner_id=user.id, course_id=request.course_id)
-        passages = relevant_sources(retrieve(request.topic, k), min_score)
-        if not passages:
-            raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT,
-                                detail="Nothing in this course's documents matches that topic. Try different words.")
-    else:
-        passages = spread_sample(store.passages(user.id, request.course_id), PASSAGES_PER_QUIZ)
-        if not passages:
-            raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT,
-                                detail="This course has no ready documents yet. Add a PDF first.")
-
-    try:
+    """Multiple-choice questions from one of the caller's courses: across all of it, or on a topic."""
+    passages = choose_passages(request, user.id, courses, store, search)
+    with model_errors():
         quiz = generate_quiz(passages, llm, request.count, request.topic)
-    except GenerationError as error:
-        raise HTTPException(status.HTTP_502_BAD_GATEWAY, detail=str(error)) from error
-    except litellm.RateLimitError as error:
-        raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS,
-                            detail="The model is busy right now. Try again in a minute.") from error
-
-    logger.info("quiz user=%s course=%s asked=%d kept=%d calls=%d prompt=%s completion=%s",
-                user.id, request.course_id, request.count, len(quiz.questions), len(quiz.llm),
-                sum(r.prompt_tokens or 0 for r in quiz.llm), sum(r.completion_tokens or 0 for r in quiz.llm))
+    log_usage("quiz", user.id, request, request.count, len(quiz.questions), quiz.llm)
     return QuizOut(
         topic=request.topic,
         questions=[
@@ -91,8 +143,28 @@ def create_quiz(
                 options=q.options,
                 correct_option=q.correct_option,
                 explanation=q.explanation,
-                sources=[Source.model_validate(citation.model_dump()) for citation in q.sources],
+                sources=sources_out(q.sources),
             )
             for q in quiz.questions
         ],
+    )
+
+
+@router.post("/flashcards", response_model=DeckOut)
+def create_flashcards(
+    request: FlashcardsRequest,
+    user: CurrentUserDep,
+    courses: CourseRepositoryDep,
+    store: VectorStoreDep,
+    search: DocumentSearchDep,
+    llm: LearningLLMDep,
+) -> DeckOut:
+    """Flashcards from one of the caller's courses: across all of it, or on a topic."""
+    passages = choose_passages(request, user.id, courses, store, search)
+    with model_errors():
+        deck = generate_deck(passages, llm, request.count, request.topic)
+    log_usage("flashcards", user.id, request, request.count, len(deck.cards), deck.llm)
+    return DeckOut(
+        topic=request.topic,
+        cards=[FlashcardOut(front=c.front, back=c.back, sources=sources_out(c.sources)) for c in deck.cards],
     )

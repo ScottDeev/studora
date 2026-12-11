@@ -4,6 +4,7 @@ from fastapi.testclient import TestClient
 
 from app.api.dependencies import get_course_repository, get_document_search, get_learning_llm, get_vector_store
 from app.learning.quiz import DraftQuestion, DraftQuiz
+from app.learning.flashcards import DraftCard, DraftDeck
 from app.llm.client import LLMResponse
 from app.main import create_app
 from app.rag.vector_store import Passage, SearchResult
@@ -132,13 +133,6 @@ def test_a_course_without_ready_documents_is_explained(courses):
     assert response.json()["detail"] == "This course has no ready documents yet. Add a PDF first."
 
 
-def test_another_users_course_is_404_and_reads_nothing(courses):
-    store, llm = FakeStore([PASSAGE]), FakeLLM()
-    response = client_with(courses, store=store, llm=llm).post(
-        "/api/v1/learning-tools/quiz", json={"courseId": course_id(courses)}, headers=BOB)
-    assert response.status_code == 404
-    assert store.asked == [] and llm.calls == []
-
 
 @pytest.mark.parametrize("count", [0, 11])
 def test_the_number_of_questions_is_limited(courses, count):
@@ -160,3 +154,47 @@ def test_a_rate_limited_model_is_a_429(courses):
     response = client_with(courses, llm=llm).post(
         "/api/v1/learning-tools/quiz", json={"courseId": course_id(courses)}, headers=ALICE)
     assert response.status_code == 429
+
+def deck_reply(*fronts: str) -> str:
+    return DraftDeck(cards=[DraftCard(sources=[1], front=front, back="Mitochondria.") for front in fronts]).model_dump_json()
+
+
+def test_flashcards_cover_the_course_and_cite_their_passages(courses):
+    llm = FakeLLM(deck_reply("What makes ATP?", "Where does cellular respiration happen?"))
+    response = client_with(courses, llm=llm).post(
+        "/api/v1/learning-tools/flashcards", json={"courseId": course_id(courses), "count": 2}, headers=ALICE)
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["topic"] is None
+    assert [card["front"] for card in body["cards"]] == ["What makes ATP?", "Where does cellular respiration happen?"]
+    assert body["cards"][0]["back"] == "Mitochondria."
+    assert body["cards"][0]["sources"][0]["text"] == "Mitochondria make ATP."
+    assert llm.calls[0][-1]["content"].endswith("Write 2 cards.")
+
+
+def test_a_deck_is_ten_cards_unless_asked_and_at_most_twenty(courses):
+    llm = FakeLLM(deck_reply("What makes ATP?"))
+    client = client_with(courses, llm=llm)
+    client.post("/api/v1/learning-tools/flashcards", json={"courseId": course_id(courses)}, headers=ALICE)
+    assert llm.calls[0][-1]["content"].endswith("Write 10 cards.")
+    too_many = client.post("/api/v1/learning-tools/flashcards", json={"courseId": course_id(courses), "count": 21},
+                           headers=ALICE)
+    assert too_many.status_code == 422
+
+
+@pytest.mark.parametrize("tool", ["quiz", "flashcards"])
+def test_every_tool_refuses_another_users_course_before_reading_anything(courses, tool):
+    store, llm = FakeStore([PASSAGE]), FakeLLM()
+    response = client_with(courses, store=store, llm=llm).post(
+        f"/api/v1/learning-tools/{tool}", json={"courseId": course_id(courses)}, headers=BOB)
+    assert response.status_code == 404
+    assert store.asked == [] and llm.calls == []
+
+
+def test_flashcards_that_never_pass_the_checks_are_a_502(courses):
+    llm = FakeLLM(DraftDeck(cards=[DraftCard(sources=[9], front="What makes ATP?", back="Mitochondria.")]).model_dump_json())
+    response = client_with(courses, llm=llm).post(
+        "/api/v1/learning-tools/flashcards", json={"courseId": course_id(courses)}, headers=ALICE)
+    assert response.status_code == 502
+    assert response.json()["detail"] == "The model's cards didn't pass the checks. Try again."
