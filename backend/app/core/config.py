@@ -25,6 +25,7 @@ class Settings(BaseSettings):
     llm_max_tokens: int = 700
     llm_timeout_seconds: float = 60.0
     llm_reasoning_effort: str | None = None   # "low", "medium" or "high" for reasoning models; None for others
+    learning_max_tokens: int = 4000      # a quiz is far longer than a chat answer, and reasoning counts too
     llm_input_price_per_million: float | None = None    # USD per million prompt tokens, from the provider's pricing page
     llm_output_price_per_million: float | None = None   # USD per million completion tokens (reasoning included)
     judge_model: str = "groq/openai/gpt-oss-120b"   # a different, larger model than the one being judged

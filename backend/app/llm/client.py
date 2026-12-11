@@ -15,6 +15,7 @@ RETRYABLE_ERRORS = (litellm.RateLimitError, litellm.APIConnectionError, litellm.
 MAX_ATTEMPTS = 5
 FIRST_BACKOFF_SECONDS = 5.0     # then 10, 20, 40: about 75 s in total, longer than a one-minute rate-limit window
 PROVIDER_KEYS = {"huggingface": "hf_token", "groq": "groq_api_key"}  # model prefix -> Settings field holding its API key
+JSON_REJECTED = "json_validate_failed"   # Groq's error code when a reply didn't match the enforced schema
 
 Message = dict[str, str]
 

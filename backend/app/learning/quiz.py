@@ -42,7 +42,7 @@ class QuizCheck(BaseModel):
     rejected: list[str] = []
 
 
-def _same(text: str) -> str:
+def same_text(text: str) -> str:
     """Text compared for repeats: case, spacing and end punctuation don't make two texts different."""
     return " ".join(text.split()).casefold().rstrip(".?!")
 
@@ -58,7 +58,7 @@ def problem(draft: DraftQuestion, passage_count: int) -> str | None:
     options = [draft.correct_answer, *draft.wrong_answers]
     if any(not option.strip() for option in options):
         return "an empty option"
-    if len({_same(option) for option in options}) < len(options):
+    if len({same_text(option) for option in options}) < len(options):
         return "options repeat"
     if not draft.sources:
         return "cites no passage"
@@ -76,12 +76,12 @@ def check_quiz(draft: DraftQuiz, passages: list[Passage], rng: random.Random | N
     asked: set[str] = set()
     for index, question in enumerate(draft.questions, start=1):
         reason = problem(question, len(passages))
-        if reason is None and _same(question.question) in asked:
+        if reason is None and same_text(question.question) in asked:
             reason = "repeats an earlier question"
         if reason is not None:
             rejected.append(f"question {index}: {reason}")
             continue
-        asked.add(_same(question.question))
+        asked.add(same_text(question.question))
 
         correct = question.correct_answer.strip()
         options = [correct, *(answer.strip() for answer in question.wrong_answers)]

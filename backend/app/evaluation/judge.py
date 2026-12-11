@@ -8,6 +8,7 @@ from app.llm.client import LLMClient, LLMResponse, Message
 from app.rag.citations import CITATION
 from app.rag.prompts import format_sources
 from app.rag.vector_store import SearchResult
+from app.llm.client import JSON_REJECTED, LLMClient, LLMResponse, Message
 
 JUDGE_PROMPT = """You are a strict fact-checker for a study assistant. You receive numbered sources and the numbered sentences of an answer written from them.
 
@@ -18,7 +19,6 @@ For every answer sentence, decide:
 Write the reason before the verdicts. Judge every sentence, in order, exactly once."""
 
 JUDGE_ATTEMPTS = 2    # the second attempt shows the judge its rejected reply and what was wrong with it
-JSON_REJECTED = "json_validate_failed"   # Groq's error code when the reply didn't match the enforced schema
 
 class SentenceVerdict(BaseModel):
     """The judge's verdict on one answer sentence. Field order matters: the reason comes before the verdicts."""
