@@ -70,3 +70,24 @@ def test_delete_document_removes_only_that_owners_document(store):
 
     store.delete_document("alice", "cells")
     assert (store.count("cells"), store.count("genes")) == (0, 1)
+
+def test_passages_lists_a_course_in_reading_order_for_its_owner_only(store):
+    store.replace_document(doc("alice", "bio", "cells"), make_chunks("c0", "c1", "c2"), [[1, 0, 0]] * 3, FAKE_MODEL)
+    store.replace_document(doc("alice", "bio", "atoms"), make_chunks("a0"), [[0, 1, 0]], FAKE_MODEL)
+    store.replace_document(doc("alice", "chem", "acids"), make_chunks("other course"), [[0, 0, 1]], FAKE_MODEL)
+    store.replace_document(doc("bob", "bio", "bobs"), make_chunks("bob's"), [[0, 0, 1]], FAKE_MODEL)
+
+    passages = store.passages("alice", "bio")
+
+    assert [(p.document_id, p.chunk_index, p.text) for p in passages] == [
+        ("atoms", 0, "a0"), ("cells", 0, "c0"), ("cells", 1, "c1"), ("cells", 2, "c2"),
+    ]
+    assert passages[0].document_name == "atoms.pdf"
+
+
+def test_passages_can_be_limited_to_some_documents(store):
+    store.replace_document(doc("alice", "bio", "cells"), make_chunks("c0"), [[1, 0, 0]], FAKE_MODEL)
+    store.replace_document(doc("alice", "bio", "atoms"), make_chunks("a0"), [[0, 1, 0]], FAKE_MODEL)
+
+    assert [p.text for p in store.passages("alice", "bio", document_ids=["cells"])] == ["c0"]
+    assert store.passages("alice", "empty-course") == []

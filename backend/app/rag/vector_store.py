@@ -19,16 +19,21 @@ class DocumentInfo(BaseModel):
     document_name: str
 
 
-class SearchResult(BaseModel):
-    """One retrieved chunk, with what we need for answering and citing."""
+class Passage(BaseModel):
+    """One stored chunk: its text and where it sits in its document, which is what citing needs."""
 
     text: str
-    score: float
     document_id: str
     document_name: str
     page_start: int
     page_end: int
     chunk_index: int
+
+
+class SearchResult(Passage):
+    """A passage returned by a search, with how closely it matched (cosine similarity)."""
+
+    score: float
 
 Retriever = Callable[[str, int], list[SearchResult]]   # (question, k) -> ranked results, already owner-scoped
 
@@ -98,3 +103,12 @@ class VectorStore:
     def count(self, document_id: str) -> int:
         """How many chunks are stored for a document."""
         return len(self.collection.get(where={"document_id": document_id}, include=[])["ids"])
+
+    def passages(self, owner_id: str, course_id: str, document_ids: list[str] | None = None) -> list[Passage]:
+        """Every passage of one owner's course (or of some of its documents), in reading order per document."""
+        filters: list[dict] = [{"owner_id": owner_id}, {"course_id": course_id}]
+        if document_ids:
+            filters.append({"document_id": {"$in": document_ids}})
+        result = self.collection.get(where={"$and": filters}, include=["documents", "metadatas"])
+        passages = [Passage(text=text, **metadata) for text, metadata in zip(result["documents"], result["metadatas"])]
+        return sorted(passages, key=lambda passage: (passage.document_id, passage.chunk_index))
