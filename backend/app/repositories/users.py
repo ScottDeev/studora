@@ -4,6 +4,7 @@ from functools import lru_cache
 from typing import Literal, Protocol
 
 from google.cloud.firestore import Client
+from google.cloud.firestore_v1.base_query import FieldFilter
 from pydantic import BaseModel
 
 from app.core.config import get_settings
@@ -26,6 +27,8 @@ class UserRepository(Protocol):
 
     def set_tier(self, user_id: str, tier: Tier) -> UserProfile: ...
 
+    def with_tier(self, tier: Tier) -> list[UserProfile]: ...
+
 
 class InMemoryUserRepository:
     """Keeps profiles in a dict: for tests and local development."""
@@ -43,6 +46,11 @@ class InMemoryUserRepository:
         self.profiles[user_id] = profile
         return profile
 
+    def with_tier(self, tier: Tier) -> list[UserProfile]:
+        """Everyone whose profile sets this tier, most recently changed first. Free users without one aren't listed."""
+        found = [profile for profile in self.profiles.values() if profile.tier == tier]
+        return sorted(found, key=lambda profile: profile.updated_at, reverse=True)
+
 
 class FirestoreUserRepository:
     """Profiles in the `users` collection (spec §5), one document per user, keyed by uid."""
@@ -59,6 +67,12 @@ class FirestoreUserRepository:
         profile = UserProfile(id=user_id, tier=tier, updated_at=datetime.now(UTC))
         self.users.document(user_id).set(to_fields(profile))
         return profile
+
+    def with_tier(self, tier: Tier) -> list[UserProfile]:
+        """Everyone whose profile sets this tier, most recently changed first. Free users without one aren't listed."""
+        query = self.users.where(filter=FieldFilter("tier", "==", tier))
+        found = [from_fields(UserProfile, snapshot.id, snapshot.to_dict()) for snapshot in query.stream()]
+        return sorted(found, key=lambda profile: profile.updated_at, reverse=True)
 
 
 @lru_cache

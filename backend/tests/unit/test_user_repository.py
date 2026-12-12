@@ -20,3 +20,13 @@ def test_a_set_tier_is_kept_per_user_and_can_be_changed(repository):
     assert (repository.tier("alice"), repository.tier("bob")) == ("premium", "free")
     repository.set_tier("alice", "free")
     assert repository.tier("alice") == "free"
+
+
+def test_users_can_be_listed_by_tier_most_recent_change_first(repository):
+    repository.set_tier("alice", "premium")
+    repository.set_tier("bob", "premium")
+    repository.set_tier("carol", "free")
+    assert [profile.id for profile in repository.with_tier("premium")] == ["bob", "alice"]
+    repository.set_tier("bob", "free")
+    assert [profile.id for profile in repository.with_tier("premium")] == ["alice"]
+    assert sorted(profile.id for profile in repository.with_tier("free")) == ["bob", "carol"]
