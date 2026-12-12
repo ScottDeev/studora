@@ -7,7 +7,7 @@ import { OutlineView } from "@/components/outline/outline-view";
 import type { Outline } from "@/lib/api/schemas";
 
 import { document as studyDocument } from "./fixtures";
-import { API, course, renderWithProviders, setupMswServer } from "./utils";
+import { API, course, renderWithProviders, setupMswServer, usage } from "./utils";
 
 vi.mock("@/lib/api/client", () => import("./api-client-mock"));
 
@@ -175,6 +175,18 @@ describe("OutlineView", () => {
 
     await waitFor(() => expect(screen.queryByRole("button", { name: /^cells/ })).not.toBeInTheDocument());
     expect(screen.queryByRole("heading", { name: "Saved outlines" })).not.toBeInTheDocument();
+  });
+
+  it("shows how many study sets are left today", async () => {
+    renderOutline();
+    expect(await screen.findByText("10 of 10 study sets left today.")).toBeInTheDocument();
+  });
+
+  it("can't make one once today's study sets are used up", async () => {
+    server.use(http.get(`${API}/me/usage`, () => HttpResponse.json(usage({ study: 10 }))));
+    renderOutline();
+    expect(await screen.findByText(/You've used today's 10 study sets\. More at/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Make an outline" })).toBeDisabled();
   });
 
   it("says what's happening while it's written, and can be cancelled", async () => {

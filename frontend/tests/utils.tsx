@@ -17,12 +17,28 @@ export { API };
 /** What `GET /me` answers unless a test says otherwise: a free user on the open-weight model. */
 export const FREE_ME = { id: "u1", tier: "free", model: "gpt-oss-20b" } as const;
 
+/** What `GET /me/usage` answers unless a test says otherwise: a free user with nothing used today. */
+export function usage(used: Partial<Record<"chat" | "study" | "upload", number>> = {}) {
+  return {
+    tier: "free",
+    resetsAt: "2026-12-13T00:00:00Z",
+    allowances: {
+      chat: { used: used.chat ?? 0, limit: 30 },
+      study: { used: used.study ?? 0, limit: 10 },
+      upload: { used: used.upload ?? 0, limit: 10 },
+    },
+  };
+}
+
 /**
- * An MSW server for one test file; every request must have a handler. `/me` has one by default, because
- * the composer and account menu ask for it on every signed-in screen.
+ * An MSW server for one test file; every request must have a handler. `/me` and `/me/usage` have one by
+ * default, because the composer, account menu and study tools ask for them on every signed-in screen.
  */
 export function setupMswServer() {
-  const server = setupServer(http.get(`${API}/me`, () => HttpResponse.json(FREE_ME)));
+  const server = setupServer(
+    http.get(`${API}/me`, () => HttpResponse.json(FREE_ME)),
+    http.get(`${API}/me/usage`, () => HttpResponse.json(usage())),
+  );
   beforeAll(() => server.listen({ onUnhandledFrame: "error" }));
   afterEach(() => server.resetHandlers());
   afterAll(() => server.close());

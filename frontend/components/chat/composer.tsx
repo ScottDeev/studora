@@ -5,6 +5,7 @@ import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 
 
 import { Button } from "@/components/ui/button";
 import { useMe } from "@/hooks/use-me";
+import { remaining, resetTime, useUsage } from "@/hooks/use-usage";
 import { cn } from "@/lib/utils";
 
 /** Mirrors the API's MAX_MESSAGE_CHARS (backend app/api/chat.py). */
@@ -33,7 +34,9 @@ export function Composer({
   const input = useRef<HTMLTextAreaElement>(null);
   const question = value.trim();
   const tooLong = value.length > MAX_MESSAGE_CHARS;
-  const canSend = !!question && !tooLong && !streaming && !disabled;
+  const usage = useUsage();
+  const left = remaining(usage.data, "chat");
+  const canSend = !!question && !tooLong && !streaming && !disabled && left !== 0;
 
   // "/" jumps to the question box from anywhere on the page.
   useEffect(() => {
@@ -104,6 +107,13 @@ export function Composer({
       </div>
       <div className="flex justify-between px-2 text-xs text-muted-foreground">
         <ModelNote />
+        {usage.data && left !== null && left <= 5 && value.length <= MAX_MESSAGE_CHARS - 200 && (
+          <span className={cn("shrink-0", left === 0 && "text-foreground")}>
+            {left === 0
+              ? `No questions left today. More at ${resetTime(usage.data)}.`
+              : `${left} ${left === 1 ? "question" : "questions"} left today`}
+          </span>
+        )}
         {value.length > MAX_MESSAGE_CHARS - 200 && (
           <span className={cn("tabular-nums", tooLong && "text-destructive")}>
             {value.length}/{MAX_MESSAGE_CHARS}

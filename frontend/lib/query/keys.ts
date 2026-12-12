@@ -4,6 +4,7 @@
  */
 export const queryKeys = {
   me: ["me"] as const,
+  usage: ["me", "usage"] as const,
   courses: {
     all: ["courses"] as const,
     list: () => [...queryKeys.courses.all, "list"] as const,

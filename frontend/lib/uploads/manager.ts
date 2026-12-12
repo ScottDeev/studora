@@ -71,6 +71,7 @@ export function createUploadManager({
         old ? [document, ...old.filter((item) => item.id !== document.id)] : old,
       );
       void queryClient.invalidateQueries({ queryKey: queryKeys.documents.all });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.usage });
     } catch (error) {
       if (controller.signal.aborted) {
         files.delete(id);

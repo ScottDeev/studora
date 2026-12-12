@@ -112,6 +112,8 @@ export function useSendMessage(stream: StreamFn = streamChat) {
       else dispatch(streamFailed(streamErrorMessage(error)));
     } finally {
       if (current === controller) current = null;
+      // The question was counted against today's allowance (or given back if it failed): show the new count.
+      void queryClient.invalidateQueries({ queryKey: queryKeys.usage });
     }
   };
 }

@@ -8,6 +8,7 @@ import { CourseMonogram } from "@/components/courses/course-card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useDocuments } from "@/hooks/use-documents";
+import { remaining, resetTime, useRefreshUsage, useUsage } from "@/hooks/use-usage";
 import { describeError } from "@/lib/api/errors";
 import { ApiError } from "@/lib/api/http";
 import type { Course, OutlineSettings } from "@/lib/api/schemas";
@@ -41,12 +42,14 @@ export function useCancellableGeneration<T, S extends ToolSettings>(
   onDone: (result: T, settings: S) => void,
 ) {
   const controller = useRef<AbortController | null>(null);
+  const refreshUsage = useRefreshUsage();
   const mutation = useMutation({
     mutationFn: (settings: S) => {
       controller.current = new AbortController();
       return request(settings, controller.current.signal);
     },
     onSuccess: onDone,
+    onSettled: refreshUsage, // a study set was counted, or given back if it failed
   });
   function cancel() {
     controller.current?.abort();
@@ -88,10 +91,13 @@ export function ToolSetup<S extends ToolSettings>({
   const [count, setCount] = useState(initial.count);
   const topicId = useId();
   const ready = documents.data?.some((document) => document.processingStatus === "completed") ?? false;
+  const usage = useUsage();
+  const left = remaining(usage.data, "study");
+  const usedUp = left === 0;
 
   function submit(event: FormEvent) {
     event.preventDefault();
-    if (!ready) return;
+    if (!ready || usedUp) return;
     onStart({ ...initial, topic: topic.trim() || null, ...(counts ? { count } : {}) });
   }
 
@@ -157,11 +163,18 @@ export function ToolSetup<S extends ToolSettings>({
         )}
 
         <div className="flex flex-wrap items-center gap-3">
-          <Button type="submit" disabled={!ready}>
+          <Button type="submit" disabled={!ready || usedUp}>
             <StartIcon />
             {startLabel}
           </Button>
           {documents.isSuccess && !ready && <p className="text-sm text-muted-foreground">{needsDocument}</p>}
+          {ready && usage.data && left !== null && (
+            <p className={cn("text-sm", usedUp ? "text-foreground" : "text-muted-foreground")}>
+              {usedUp
+                ? `You've used today's ${usage.data.allowances.study.limit} study sets. More at ${resetTime(usage.data)}.`
+                : `${left} of ${usage.data.allowances.study.limit} study sets left today.`}
+            </p>
+          )}
         </div>
       </form>
     </div>

@@ -15,6 +15,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { useMe } from "@/hooks/use-me";
+import { resetTime, useUsage } from "@/hooks/use-usage";
 import { signOut } from "@/lib/firebase/auth";
 import { useAppSelector } from "@/lib/store";
 
@@ -71,6 +72,7 @@ export function UserMenu() {
             </span>
           )}
         </DropdownMenuLabel>
+        <TodayUsage />
         <DropdownMenuSeparator />
         <DropdownMenuItem onSelect={onSignOut}>
           <LogOut />
@@ -78,5 +80,32 @@ export function UserMenu() {
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
+  );
+}
+
+const USAGE_LABELS = { chat: "Questions", study: "Study sets", upload: "Uploads" } as const;
+
+/** Today's allowances: how much of each is used, and when they reset. */
+function TodayUsage() {
+  const usage = useUsage();
+  if (!usage.data) return null;
+  return (
+    <>
+      <DropdownMenuSeparator />
+      <div className="flex flex-col gap-1.5 px-2 py-1.5 text-xs">
+        <p className="font-medium text-muted-foreground">Today</p>
+        <dl className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-1">
+          {(Object.keys(USAGE_LABELS) as (keyof typeof USAGE_LABELS)[]).map((action) => (
+            <div key={action} className="contents">
+              <dt>{USAGE_LABELS[action]}</dt>
+              <dd className="text-right tabular-nums">
+                {usage.data.allowances[action].used} / {usage.data.allowances[action].limit}
+              </dd>
+            </div>
+          ))}
+        </dl>
+        <p className="text-muted-foreground">Resets at {resetTime(usage.data)}</p>
+      </div>
+    </>
   );
 }
