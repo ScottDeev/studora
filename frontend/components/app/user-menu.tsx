@@ -1,9 +1,11 @@
 "use client";
 
-import { LogOut } from "lucide-react";
+import { LogOut, MessageSquareHeart } from "lucide-react";
+import { useState } from "react";
 import { toast } from "sonner";
 
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { FeedbackDialog } from "@/components/feedback/feedback-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -34,6 +36,7 @@ export function initials(displayName: string | null, email: string | null): stri
 export function UserMenu() {
   const user = useAppSelector((state) => state.session.user);
   const me = useMe(); // the tier comes from the API, never from the token
+  const [feedbackOpen, setFeedbackOpen] = useState(false);
   if (!user) return null;
 
   async function onSignOut() {
@@ -45,41 +48,49 @@ export function UserMenu() {
   }
 
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="icon" className="rounded-full" aria-label="Account menu">
-          <Avatar>
-            {user.photoURL && <AvatarImage src={user.photoURL} alt="" referrerPolicy="no-referrer" />}
-            <AvatarFallback className="bg-primary/10 text-xs font-medium text-primary">
-              {initials(user.displayName, user.email)}
-            </AvatarFallback>
-          </Avatar>
-        </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-60">
-        <DropdownMenuLabel className="flex flex-col gap-0.5 font-normal">
-          {user.displayName && <span className="truncate font-medium text-foreground">{user.displayName}</span>}
-          <span className="truncate text-muted-foreground">{user.email}</span>
-          {me.data && (
-            <span className="mt-1.5 flex flex-wrap items-center gap-1.5">
-              <Badge variant="secondary" className="capitalize">
-                {me.data.tier} plan
-              </Badge>
-              <span className="text-xs text-muted-foreground">
-                {me.data.model}
-                {me.data.tier === "free" && " (open-weight)"}
+    <>
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button variant="ghost" size="icon" className="rounded-full" aria-label="Account menu">
+            <Avatar>
+              {user.photoURL && <AvatarImage src={user.photoURL} alt="" referrerPolicy="no-referrer" />}
+              <AvatarFallback className="bg-primary/10 text-xs font-medium text-primary">
+                {initials(user.displayName, user.email)}
+              </AvatarFallback>
+            </Avatar>
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="w-60">
+          <DropdownMenuLabel className="flex flex-col gap-0.5 font-normal">
+            {user.displayName && <span className="truncate font-medium text-foreground">{user.displayName}</span>}
+            <span className="truncate text-muted-foreground">{user.email}</span>
+            {me.data && (
+              <span className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                <Badge variant="secondary" className="capitalize">
+                  {me.data.tier} plan
+                </Badge>
+                <span className="text-xs text-muted-foreground">
+                  {me.data.model}
+                  {me.data.tier === "free" && " (open-weight)"}
+                </span>
               </span>
-            </span>
-          )}
-        </DropdownMenuLabel>
-        <TodayUsage />
-        <DropdownMenuSeparator />
-        <DropdownMenuItem onSelect={onSignOut}>
-          <LogOut />
-          Sign out
-        </DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
+            )}
+          </DropdownMenuLabel>
+          <TodayUsage />
+          <DropdownMenuSeparator />
+          <DropdownMenuItem onSelect={() => setFeedbackOpen(true)}>
+            <MessageSquareHeart />
+            Send feedback
+          </DropdownMenuItem>
+          <DropdownMenuItem onSelect={onSignOut}>
+            <LogOut />
+            Sign out
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+      {/* Outside the menu, so closing the menu doesn't unmount the form. */}
+      <FeedbackDialog open={feedbackOpen} onOpenChange={setFeedbackOpen} source="menu" />
+    </>
   );
 }
 

@@ -4,6 +4,7 @@ import { AppHeader } from "@/components/app/app-header";
 import { AppSkeleton } from "@/components/app/app-skeleton";
 import { AuthGate } from "@/components/auth/auth-gate";
 import { UploadProvider } from "@/components/documents/upload-provider";
+import { FeedbackPrompt } from "@/components/feedback/feedback-prompt";
 
 export default function AppLayout({ children }: LayoutProps<"/">) {
   return (
@@ -23,6 +24,7 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
           <main id="main" tabIndex={-1} className="flex flex-1 flex-col outline-none">
             {children}
           </main>
+          <FeedbackPrompt />
         </UploadProvider>
       </AuthGate>
     </Suspense>

@@ -101,6 +101,7 @@ export function useSendMessage(stream: StreamFn = streamChat) {
             dispatch(streamFinished(done));
             // The saved exchange replaces the streamed one once this refetch lands.
             void queryClient.invalidateQueries({ queryKey: queryKeys.conversations.all });
+            void queryClient.invalidateQueries({ queryKey: queryKeys.feedbackStatus }); // a finished chat may be the third
             void queryClient.invalidateQueries({ queryKey: queryKeys.courses.all });
           },
         },
