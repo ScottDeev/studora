@@ -2,14 +2,22 @@
 import logging
 from collections.abc import Iterator
 from contextlib import contextmanager
+from datetime import datetime
 from typing import Annotated
 
 import litellm
-from fastapi import APIRouter, HTTPException, status
+from fastapi import APIRouter, HTTPException, Query, status
 from pydantic import Field, StringConstraints
 
-from app.api.dependencies import CourseRepositoryDep, DocumentSearchDep, LearningLLMDep, VectorStoreDep
-from app.api.schemas import ApiModel, RequestModel, ResourceId, Source
+from app.api.dependencies import (
+    CourseRepositoryDep,
+    DocumentRepositoryDep,
+    DocumentSearchDep,
+    LearningLLMDep,
+    OutlineRepositoryDep,
+    VectorStoreDep,
+)
+from app.api.schemas import ID_PATTERN, ApiModel, RequestModel, ResourceId, Source
 from app.core.auth import CurrentUserDep
 from app.learning.flashcards import generate_deck
 from app.learning.generation import GenerationError
@@ -21,6 +29,7 @@ from app.rag.answering import Citation, relevant_sources, retrieval_limits
 from app.rag.search import DocumentSearch
 from app.rag.vector_store import Passage, VectorStore
 from app.repositories.courses import CourseRepository
+from app.repositories.outlines import SavedOutline, new_outline
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/learning-tools", tags=["learning tools"])
@@ -89,8 +98,14 @@ class TopicOut(ApiModel):
 
 
 class OutlineOut(ApiModel):
+    """A saved outline. documentIds are the course's ready documents when it was made: if they've changed since,
+    the outline is out of date."""
+
+    id: str
     topic: str | None
     topics: list[TopicOut]
+    document_ids: list[str]
+    created_at: datetime
 
 def choose_passages(
     request: StudyRequest, owner_id: str, courses: CourseRepository, store: VectorStore, search: DocumentSearch
@@ -191,22 +206,12 @@ def create_flashcards(
         cards=[FlashcardOut(front=c.front, back=c.back, sources=sources_out(c.sources)) for c in deck.cards],
     )
 
-@router.post("/outline", response_model=OutlineOut)
-def create_outline(
-    request: StudyRequest,
-    user: CurrentUserDep,
-    courses: CourseRepositoryDep,
-    store: VectorStoreDep,
-    search: DocumentSearchDep,
-    llm: LearningLLMDep,
-) -> OutlineOut:
-    """An outline of one of the caller's courses, or of a topic in it: topics, subtopics and key concepts."""
-    passages = choose_passages(request, user.id, courses, store, search)
-    with model_errors():
-        outline = generate_outline(passages, llm, request.topic)
-    log_usage("outline", user.id, request, None, len(outline.topics), outline.llm)
+def outline_out(outline: SavedOutline) -> OutlineOut:
     return OutlineOut(
-        topic=request.topic,
+        id=outline.id,
+        topic=outline.topic,
+        document_ids=outline.document_ids,
+        created_at=outline.created_at,
         topics=[
             TopicOut(
                 title=t.title,
@@ -222,3 +227,44 @@ def create_outline(
             for t in outline.topics
         ],
     )
+
+
+@router.post("/outline", response_model=OutlineOut)
+def create_outline(
+    request: StudyRequest,
+    user: CurrentUserDep,
+    courses: CourseRepositoryDep,
+    documents: DocumentRepositoryDep,
+    outlines: OutlineRepositoryDep,
+    store: VectorStoreDep,
+    search: DocumentSearchDep,
+    llm: LearningLLMDep,
+) -> OutlineOut:
+    """Outline one of the caller's courses, or a topic in it, and save it in place of the last one for that topic."""
+    passages = choose_passages(request, user.id, courses, store, search)
+    with model_errors():
+        outline = generate_outline(passages, llm, request.topic)
+    log_usage("outline", user.id, request, None, len(outline.topics), outline.llm)
+    ready = [d.id for d in documents.for_owner(user.id, request.course_id) if d.processing_status == "completed"]
+    saved = outlines.save(new_outline(user.id, request.course_id, request.topic, outline.topics, ready))
+    return outline_out(saved)
+
+
+@router.get("/outlines", response_model=list[OutlineOut])
+def list_outlines(
+    user: CurrentUserDep,
+    courses: CourseRepositoryDep,
+    outlines: OutlineRepositoryDep,
+    course_id: Annotated[str, Query(alias="courseId", pattern=ID_PATTERN)],
+) -> list[OutlineOut]:
+    """The outlines saved for one of the caller's courses, newest first."""
+    if courses.get(user.id, course_id) is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Course not found")
+    return [outline_out(outline) for outline in outlines.for_course(user.id, course_id)]
+
+
+@router.delete("/outlines/{outline_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_outline(outline_id: ResourceId, user: CurrentUserDep, outlines: OutlineRepositoryDep) -> None:
+    """Delete one of the caller's saved outlines."""
+    if not outlines.delete(user.id, outline_id):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Outline not found")

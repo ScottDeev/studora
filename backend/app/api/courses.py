@@ -10,6 +10,7 @@ from app.api.dependencies import (
     CourseRepositoryDep,
     DocumentRepositoryDep,
     FileStorageDep,
+    OutlineRepositoryDep,
     VectorStoreDep,
 )
 from app.api.schemas import ApiModel, RequestModel, ResourceId
@@ -66,11 +67,12 @@ def remove_course(
     courses: CourseRepositoryDep,
     documents: DocumentRepositoryDep,
     conversations: ConversationRepositoryDep,
+    outlines: OutlineRepositoryDep,
     storage: FileStorageDep,
     store: VectorStoreDep,
 ) -> None:
-    """Delete one of the caller's courses with its documents, their chunks and files, and its conversations."""
+    """Delete one of the caller's courses with its documents (chunks and files), conversations and outlines."""
     deleted = delete_course(user.id, course_id, courses=courses, documents=documents,
-                            conversations=conversations, storage=storage, store=store)
+                            conversations=conversations, outlines=outlines, storage=storage, store=store)
     if not deleted:
         raise course_not_found()

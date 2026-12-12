@@ -12,6 +12,7 @@ from app.learning.generation import learning_client
 from app.llm.client import LLMClient
 from app.rag.search import DocumentSearch
 from app.repositories.courses import CourseRepository, FirestoreCourseRepository, InMemoryCourseRepository
+from app.repositories.outlines import FirestoreOutlineRepository, InMemoryOutlineRepository, OutlineRepository
 from app.repositories.conversations import (
     ConversationRepository,
     FirestoreConversationRepository,
@@ -74,6 +75,12 @@ def get_conversation_repository() -> ConversationRepository:
 
 
 @lru_cache
+def get_outline_repository() -> OutlineRepository:
+    """Where saved outlines are stored, like courses."""
+    return FirestoreOutlineRepository(get_firestore()) if use_firestore() else InMemoryOutlineRepository()
+
+
+@lru_cache
 def get_document_repository() -> DocumentRepository:
     """Where document records are stored, like courses."""
     return FirestoreDocumentRepository(get_firestore()) if use_firestore() else InMemoryDocumentRepository()
@@ -90,6 +97,7 @@ LearningLLMDep = Annotated[LLMClient, Depends(get_learning_llm)]
 CourseRepositoryDep = Annotated[CourseRepository, Depends(get_course_repository)]
 ConversationRepositoryDep = Annotated[ConversationRepository, Depends(get_conversation_repository)]
 DocumentRepositoryDep = Annotated[DocumentRepository, Depends(get_document_repository)]
+OutlineRepositoryDep = Annotated[OutlineRepository, Depends(get_outline_repository)]
 FileStorageDep = Annotated[FileStorage, Depends(get_file_storage)]
 
 

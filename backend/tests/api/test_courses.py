@@ -6,12 +6,14 @@ from app.api.dependencies import (
     get_course_repository,
     get_document_repository,
     get_file_storage,
+    get_outline_repository,
     get_vector_store,
 )
 from app.main import create_app
 from app.repositories.conversations import InMemoryConversationRepository
 from app.repositories.courses import InMemoryCourseRepository
 from app.repositories.documents import InMemoryDocumentRepository, new_document
+from app.repositories.outlines import InMemoryOutlineRepository
 from app.storage import LocalFileStorage
 from tests.fakes import FakeStore
 
@@ -26,6 +28,7 @@ class Stores:
         self.courses = InMemoryCourseRepository()
         self.documents = InMemoryDocumentRepository()
         self.conversations = InMemoryConversationRepository()
+        self.outlines = InMemoryOutlineRepository()
         self.storage = LocalFileStorage(tmp_path)
         self.vectors = FakeStore()
 
@@ -41,6 +44,7 @@ def client(stores):
     app.dependency_overrides[get_course_repository] = lambda: stores.courses
     app.dependency_overrides[get_document_repository] = lambda: stores.documents
     app.dependency_overrides[get_conversation_repository] = lambda: stores.conversations
+    app.dependency_overrides[get_outline_repository] = lambda: stores.outlines
     app.dependency_overrides[get_file_storage] = lambda: stores.storage
     app.dependency_overrides[get_vector_store] = lambda: stores.vectors
     return TestClient(app)

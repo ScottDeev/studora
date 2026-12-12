@@ -2,7 +2,14 @@ import litellm
 import pytest
 from fastapi.testclient import TestClient
 
-from app.api.dependencies import get_course_repository, get_document_search, get_learning_llm, get_vector_store
+from app.api.dependencies import (
+    get_course_repository,
+    get_document_repository,
+    get_document_search,
+    get_learning_llm,
+    get_outline_repository,
+    get_vector_store,
+)
 from app.learning.quiz import DraftQuestion, DraftQuiz
 from app.learning.flashcards import DraftCard, DraftDeck
 from app.learning.outline import DraftConcept, DraftOutline, DraftSubtopic, DraftTopic
@@ -10,6 +17,8 @@ from app.llm.client import LLMResponse
 from app.main import create_app
 from app.rag.vector_store import Passage, SearchResult
 from app.repositories.courses import InMemoryCourseRepository
+from app.repositories.documents import InMemoryDocumentRepository, new_document
+from app.repositories.outlines import InMemoryOutlineRepository
 
 ALICE = {"Authorization": "Bearer dev:alice"}
 BOB = {"Authorization": "Bearer dev:bob"}
@@ -72,8 +81,10 @@ def courses():
     return repository
 
 
-def client_with(courses, store=None, search=None, llm=None):
+def client_with(courses, store=None, search=None, llm=None, outlines=None, documents=None):
     app = create_app()
+    app.dependency_overrides[get_outline_repository] = lambda: outlines if outlines is not None else InMemoryOutlineRepository()
+    app.dependency_overrides[get_document_repository] = lambda: documents or InMemoryDocumentRepository()
     app.dependency_overrides[get_course_repository] = lambda: courses
     app.dependency_overrides[get_vector_store] = lambda: store or FakeStore([PASSAGE])
     app.dependency_overrides[get_document_search] = lambda: search or FakeSearch([])
@@ -213,7 +224,10 @@ def test_an_outline_covers_the_course_with_cited_subtopics(courses):
         "/api/v1/learning-tools/outline", json={"courseId": course_id(courses)}, headers=ALICE)
 
     assert response.status_code == 200
-    assert response.json() == {"topic": None, "topics": [{"title": "Cell energy", "subtopics": [{
+    body = response.json()
+    saved = {key: body.pop(key) for key in ("id", "createdAt", "documentIds")}
+    assert saved["id"] and saved["createdAt"] and saved["documentIds"] == []
+    assert body == {"topic": None, "topics": [{"title": "Cell energy", "subtopics": [{
         "title": "Mitochondria",
         "concepts": [{"term": "ATP", "meaning": "Made by mitochondria."}],
         "sources": [{"number": 1, "documentId": "bio", "documentName": "bio.pdf", "pageStart": 11, "pageEnd": 11,
@@ -237,3 +251,51 @@ def test_an_outline_that_never_passes_the_checks_is_a_502(courses):
         "/api/v1/learning-tools/outline", json={"courseId": course_id(courses)}, headers=ALICE)
     assert response.status_code == 502
     assert response.json()["detail"] == "The model's outline didn't pass the checks. Try again."
+
+def test_an_outline_is_saved_with_the_ready_documents_and_listed_for_its_course(courses):
+    outlines, documents = InMemoryOutlineRepository(), InMemoryDocumentRepository()
+    ready = documents.add(new_document("alice", course_id(courses), "d1", "cells.pdf", 4))
+    documents.update(ready.model_copy(update={"processing_status": "completed"}))
+    documents.add(new_document("alice", course_id(courses), "d2", "genes.pdf", 4))          # still processing
+    client = client_with(courses, llm=FakeLLM(outline_reply()), outlines=outlines, documents=documents)
+
+    made = client.post("/api/v1/learning-tools/outline", json={"courseId": course_id(courses)}, headers=ALICE).json()
+    assert made["documentIds"] == ["d1"]
+
+    listed = client.get("/api/v1/learning-tools/outlines", params={"courseId": course_id(courses)}, headers=ALICE)
+    assert listed.status_code == 200
+    assert listed.json() == [made]
+
+
+def test_making_an_outline_again_replaces_the_saved_one_for_that_topic(courses):
+    search = FakeSearch([SearchResult(**PASSAGE.model_dump(), score=0.8)])
+    client = client_with(courses, search=search, llm=FakeLLM(outline_reply()), outlines=InMemoryOutlineRepository())
+    for topic in (None, "Cells", " cells "):
+        made = client.post("/api/v1/learning-tools/outline", json={"courseId": course_id(courses), "topic": topic},
+                           headers=ALICE)
+        assert made.status_code == 200
+    listed = client.get("/api/v1/learning-tools/outlines", params={"courseId": course_id(courses)}, headers=ALICE)
+    assert [o["topic"] for o in listed.json()] == ["cells", None]       # the newest "cells" replaced "Cells"
+
+
+def test_saved_outlines_are_only_listed_and_deleted_by_their_owner(courses):
+    outlines = InMemoryOutlineRepository()
+    client = client_with(courses, llm=FakeLLM(outline_reply()), outlines=outlines)
+    made = client.post("/api/v1/learning-tools/outline", json={"courseId": course_id(courses)}, headers=ALICE).json()
+
+    assert client.get("/api/v1/learning-tools/outlines", params={"courseId": course_id(courses)},
+                      headers=BOB).status_code == 404
+    assert client.delete(f"/api/v1/learning-tools/outlines/{made['id']}", headers=BOB).status_code == 404
+    assert client.delete(f"/api/v1/learning-tools/outlines/{made['id']}", headers=ALICE).status_code == 204
+    assert client.get("/api/v1/learning-tools/outlines", params={"courseId": course_id(courses)},
+                      headers=ALICE).json() == []
+
+
+def test_a_failed_outline_leaves_the_saved_one_alone(courses):
+    outlines = InMemoryOutlineRepository()
+    client_with(courses, llm=FakeLLM(outline_reply()), outlines=outlines).post(
+        "/api/v1/learning-tools/outline", json={"courseId": course_id(courses)}, headers=ALICE)
+    failed = client_with(courses, llm=FakeLLM(outline_reply(sources=(9,))), outlines=outlines).post(
+        "/api/v1/learning-tools/outline", json={"courseId": course_id(courses)}, headers=ALICE)
+    assert failed.status_code == 502
+    assert len(outlines.for_course("alice", course_id(courses))) == 1
