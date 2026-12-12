@@ -226,3 +226,24 @@ def test_a_model_given_explicitly_brings_its_own_reasoning_effort():
 
 def test_openai_models_get_the_openai_key():
     assert api_key_for("openai/any-model", make_settings(openai_api_key="sk-test", groq_api_key="gsk_test")) == "sk-test"
+
+
+def test_every_finished_call_is_reported_once(monkeypatch):
+    monkeypatch.setattr(litellm, "completion", lambda **kwargs: fake_response())
+    monkeypatch.setattr(litellm, "acompletion", streaming(STREAM, []))
+    heard = []
+    client = LLMClient(settings=make_settings(), on_response=heard.append)
+
+    completed = client.complete([{"role": "user", "content": "Hi"}])
+    *_, streamed = collect(client.stream([{"role": "user", "content": "Hi"}]))
+
+    assert heard == [completed, streamed]
+
+
+def test_a_failing_report_never_breaks_the_call(monkeypatch):
+    monkeypatch.setattr(litellm, "completion", lambda **kwargs: fake_response())
+
+    def broken(response):
+        raise RuntimeError("Firestore is down")
+
+    assert LLMClient(settings=make_settings(), on_response=broken).complete([{"role": "user", "content": "Hi"}]).text == "no"

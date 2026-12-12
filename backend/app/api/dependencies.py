@@ -2,7 +2,7 @@
 from functools import lru_cache
 from typing import Annotated
 
-from fastapi import Depends
+from fastapi import Depends, Request
 
 from app.core.config import get_settings
 from app.core.firebase import get_firestore
@@ -15,6 +15,8 @@ from app.llm.routing import client_for
 from app.rag.search import DocumentSearch
 from app.repositories.courses import CourseRepository, FirestoreCourseRepository, InMemoryCourseRepository
 from app.repositories.outlines import FirestoreOutlineRepository, InMemoryOutlineRepository, OutlineRepository
+from app.repositories.usage import UsageRepository, get_usage_repository
+from app.services.usage import usage_recorder
 from app.repositories.conversations import (
     ConversationRepository,
     FirestoreConversationRepository,
@@ -52,14 +54,19 @@ def get_document_search(embedder: EmbedderDep, store: VectorStoreDep) -> Documen
     return DocumentSearch(embedder, store)
 
 
-def get_llm(user: CurrentUserDep) -> LLMClient:
-    """The chat model for the caller's tier, chosen by the server, never by the client."""
-    return client_for(user.tier)
+UsageRepositoryDep = Annotated[UsageRepository, Depends(get_usage_repository)]
 
 
-def get_learning_llm(user: CurrentUserDep) -> LLMClient:
-    """The same model, with room for a whole quiz in one reply."""
-    return learning_client(user.tier)
+def get_llm(user: CurrentUserDep, usage: UsageRepositoryDep) -> LLMClient:
+    """The chat model for the caller's tier, chosen by the server, never by the client. Every call is recorded."""
+    return client_for(user.tier, on_response=usage_recorder(user, "chat", usage))
+
+
+def get_learning_llm(request: Request, user: CurrentUserDep, usage: UsageRepositoryDep) -> LLMClient:
+    """The same model, with room for a whole quiz in one reply. Calls are recorded under the tool's name,
+    the last part of its path: /learning-tools/quiz is "quiz"."""
+    tool = request.url.path.rstrip("/").rsplit("/", 1)[-1]
+    return learning_client(user.tier, on_response=usage_recorder(user, tool, usage))
 
 def use_firestore() -> bool:
     return get_settings().data_backend == "firestore"

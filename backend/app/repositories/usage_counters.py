@@ -3,7 +3,9 @@
 A counter per user and day, not a query over the `usage` records: checking an allowance is then one read,
 and taking one is a single transaction, so two requests at once can't both take the last one.
 """
+import random
 import threading
+import time
 from datetime import date
 from functools import lru_cache
 from typing import Protocol
@@ -15,7 +17,8 @@ from app.core.config import get_settings
 from app.core.entitlements import ACTIONS, Action
 from app.core.firebase import get_firestore
 
-TRANSACTION_ATTEMPTS = 15   # requests that land together retry against each other; Firestore's default of 5 is too few
+TRANSACTION_ATTEMPTS = 10   # per round: requests that land together retry against each other
+ROUNDS = 3                  # then wait a moment and try again, so a burst spreads out instead of colliding
 
 
 class UsageCounterRepository(Protocol):
@@ -78,8 +81,17 @@ class FirestoreUsageCounterRepository:
         return self.counters.document(f"{user_id}_{day.isoformat()}")   # the day's fixed length keeps ids unique
 
     def take(self, user_id: str, day: date, action: Action, limit: int) -> bool:
-        transaction = self.client.transaction(max_attempts=TRANSACTION_ATTEMPTS)
-        return _take_in(transaction, self._reference(user_id, day), user_id, day, action, limit)
+        """Count one more within the limit, in a transaction. Simultaneous requests for one user retry against
+        each other; if they still collide after a round, wait a random moment so they don't collide again."""
+        for round_number in range(1, ROUNDS + 1):
+            transaction = self.client.transaction(max_attempts=TRANSACTION_ATTEMPTS)
+            try:
+                return _take_in(transaction, self._reference(user_id, day), user_id, day, action, limit)
+            except ValueError:                 # the library's "failed to commit after max_attempts"
+                if round_number == ROUNDS:
+                    raise
+                time.sleep(random.uniform(0.05, 0.25) * round_number)
+        raise AssertionError("unreachable")
 
     def give_back(self, user_id: str, day: date, action: Action) -> None:
         self._reference(user_id, day).update({action: firestore.Increment(-1)})

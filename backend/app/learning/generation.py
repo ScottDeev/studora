@@ -69,9 +69,9 @@ def cite(numbers: list[int], passages: list[Passage]) -> list[Citation]:
     """The cited passages, each once in the order first cited, with document, pages and text. Check them first."""
     return [Citation(number=n, **passages[n - 1].model_dump()) for n in dict.fromkeys(numbers)]
 
-def learning_client(tier: Tier = "free") -> LLMClient:
+def learning_client(tier: Tier = "free", on_response: Callable[[LLMResponse], None] | None = None) -> LLMClient:
     """This tier's model, with room for a whole set of items (and its reasoning) in one reply."""
-    return client_for(tier, max_tokens=get_settings().learning_max_tokens)
+    return client_for(tier, max_tokens=get_settings().learning_max_tokens, on_response=on_response)
 
 
 def build_messages(

@@ -2,7 +2,7 @@
 import asyncio
 import logging
 import time
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable
 
 import litellm
 from pydantic import BaseModel
@@ -65,8 +65,10 @@ class LLMClient:
         reasoning_effort: str | None = None,
         temperature: float | None = None,
         max_tokens: int | None = None,
+        on_response: Callable[[LLMResponse], None] | None = None,
     ):
         self.settings = settings or get_settings()
+        self.on_response = on_response      # told about every finished call: how usage gets recorded
         self.model = model or self.settings.llm_model
         # Reasoning effort belongs to a model: a model given here brings its own (or none), and only the
         # configured model uses LLM_REASONING_EFFORT. Non-reasoning models reject the parameter.
@@ -93,6 +95,15 @@ class LLMClient:
             request["response_format"] = response_format
         return request
 
+    def _report(self, response: LLMResponse) -> LLMResponse:
+        """Pass a finished call to on_response. Recording usage must never break the user's request."""
+        if self.on_response is not None:
+            try:
+                self.on_response(response)
+            except Exception:
+                logger.exception("recording usage failed for %s", self.model)
+        return response
+
     def _backoff(self, attempt: int, error: Exception) -> float:
         """Seconds to wait before the next attempt (5, 10, 20, 40), logged so retries are visible."""
         wait = FIRST_BACKOFF_SECONDS * 2 ** (attempt - 1)
@@ -113,14 +124,14 @@ class LLMClient:
                     raise
                 time.sleep(self._backoff(attempt, error))
         choice = response.choices[0]
-        return LLMResponse(
+        return self._report(LLMResponse(
             text=choice.message.content or "",
             model=self.model,
             **usage_fields(getattr(response, "usage", None)),
             finish_reason=choice.finish_reason,
             latency_seconds=time.perf_counter() - started,
             cost_usd=response._hidden_params.get("response_cost"),
-        )
+        ))
 
     async def stream(self, messages: list[Message]) -> AsyncIterator[str | LLMResponse]:
         """Yield the reply's text pieces as they arrive, then one LLMResponse with the full text and usage.
@@ -154,7 +165,7 @@ class LLMClient:
                 parts.append(text)
                 yield text
 
-        yield LLMResponse(
+        final = LLMResponse(
             text="".join(parts),
             model=self.model,
             **usage_fields(usage),
@@ -163,3 +174,5 @@ class LLMClient:
             first_token_seconds=first_token_seconds,
             cost_usd=None,
         )
+        await asyncio.to_thread(self._report, final)       # off the event loop: recording may write to Firestore
+        yield final
