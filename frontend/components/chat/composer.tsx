@@ -4,6 +4,7 @@ import { ArrowUp, Square } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 
 import { Button } from "@/components/ui/button";
+import { useMe } from "@/hooks/use-me";
 import { cn } from "@/lib/utils";
 
 /** Mirrors the API's MAX_MESSAGE_CHARS (backend app/api/chat.py). */
@@ -102,7 +103,7 @@ export function Composer({
         )}
       </div>
       <div className="flex justify-between px-2 text-xs text-muted-foreground">
-        <span>Answers come from your PDFs. Check the cited pages.</span>
+        <ModelNote />
         {value.length > MAX_MESSAGE_CHARS - 200 && (
           <span className={cn("tabular-nums", tooLong && "text-destructive")}>
             {value.length}/{MAX_MESSAGE_CHARS}
@@ -110,5 +111,19 @@ export function Composer({
         )}
       </div>
     </form>
+  );
+}
+
+/** Which model answers, and for free users that it's open-weight (PRD 4.1). Until it's known, the general note. */
+function ModelNote() {
+  const me = useMe();
+  if (!me.data) return <span>Answers come from your PDFs. Check the cited pages.</span>;
+  return (
+    <span>
+      {me.data.tier === "free"
+        ? `Free plan: answers by ${me.data.model}, an open-weight model.`
+        : `Answers by ${me.data.model}.`}{" "}
+      Check the cited pages.
+    </span>
   );
 }

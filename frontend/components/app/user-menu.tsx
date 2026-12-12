@@ -60,9 +60,15 @@ export function UserMenu() {
           {user.displayName && <span className="truncate font-medium text-foreground">{user.displayName}</span>}
           <span className="truncate text-muted-foreground">{user.email}</span>
           {me.data && (
-            <Badge variant="secondary" className="mt-1.5 capitalize">
-              {me.data.tier} plan
-            </Badge>
+            <span className="mt-1.5 flex flex-wrap items-center gap-1.5">
+              <Badge variant="secondary" className="capitalize">
+                {me.data.tier} plan
+              </Badge>
+              <span className="text-xs text-muted-foreground">
+                {me.data.model}
+                {me.data.tier === "free" && " (open-weight)"}
+              </span>
+            </span>
           )}
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
