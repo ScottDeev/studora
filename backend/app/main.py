@@ -13,6 +13,7 @@ from app.api.courses import router as courses_router
 from app.api.conversations import router as conversations_router
 from app.api.documents import router as documents_router
 from app.api.learning_tools import router as learning_tools_router
+from app.api.feedback import router as feedback_router
 from app.core.firebase import check_firestore, get_firestore
 from app.core.config import get_settings
 
@@ -46,6 +47,7 @@ def create_app() -> FastAPI:
     app.include_router(conversations_router, prefix=API_PREFIX)
     app.include_router(documents_router, prefix=API_PREFIX)
     app.include_router(learning_tools_router, prefix=API_PREFIX)
+    app.include_router(feedback_router, prefix=API_PREFIX)
     return app
 
 

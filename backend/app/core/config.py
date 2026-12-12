@@ -37,6 +37,7 @@ class Settings(BaseSettings):
     premium_daily_questions: int = 300
     premium_daily_study_sets: int = 100
     premium_daily_uploads: int = 50
+    feedback_after_conversations: int = 3   # ask for feedback after this many chats (PRD §8), once per user
     llm_input_price_per_million: float | None = None    # USD per million prompt tokens, from the provider's pricing page
     llm_output_price_per_million: float | None = None   # USD per million completion tokens (reasoning included)
     judge_model: str = "groq/openai/gpt-oss-120b"   # a different, larger model than the one being judged
