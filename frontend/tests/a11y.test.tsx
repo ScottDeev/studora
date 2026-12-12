@@ -200,4 +200,71 @@ describe("accessibility (axe)", () => {
     await screen.findByRole("button", { name: "Knew it" });
     expect(await violations(container)).toEqual([]);
   });
+
+  it("an outline with cited subtopics", async () => {
+    search = new URLSearchParams("tool=outline");
+    server.use(
+      http.get(`${API}/learning-tools/outlines`, () =>
+        HttpResponse.json([
+          {
+            id: "o1",
+            topic: null,
+            documentIds: ["d1"],
+            createdAt: "2026-12-12T10:00:00Z",
+            topics: [
+              {
+                title: "Cell energy",
+                subtopics: [
+                  {
+                    title: "Mitochondria",
+                    concepts: [{ term: "ATP", meaning: "Produced by mitochondria from glucose." }],
+                    sources: [SOURCE],
+                  },
+                ],
+              },
+            ],
+          },
+        ]),
+      ),
+    );
+    const { container } = renderWithProviders(
+      <UploadProvider>
+        <CourseWorkspace />
+      </UploadProvider>,
+    );
+    await screen.findByRole("heading", { name: /Outline of/ });
+    expect(screen.getByRole("link", { name: "Outline" })).toHaveAttribute("aria-current", "page");
+    expect(await violations(container)).toEqual([]);
+  });
+
+  it("the outline list, with a saved topic outline", async () => {
+    search = new URLSearchParams("tool=outline");
+    server.use(
+      http.get(`${API}/learning-tools/outlines`, () =>
+        HttpResponse.json([
+          {
+            id: "o1",
+            topic: "cells",
+            documentIds: ["d1"],
+            createdAt: "2026-12-12T10:00:00Z",
+            topics: [
+              {
+                title: "Cell energy",
+                subtopics: [
+                  { title: "Mitochondria", concepts: [{ term: "ATP", meaning: "Energy." }], sources: [SOURCE] },
+                ],
+              },
+            ],
+          },
+        ]),
+      ),
+    );
+    const { container } = renderWithProviders(
+      <UploadProvider>
+        <CourseWorkspace />
+      </UploadProvider>,
+    );
+    await screen.findByRole("button", { name: "Delete outline: cells" });
+    expect(await violations(container)).toEqual([]);
+  });
 });

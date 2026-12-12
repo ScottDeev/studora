@@ -3,6 +3,7 @@ import { useDispatch, useSelector } from "react-redux";
 
 import { chatSlice } from "./chat-slice";
 import { flashcardsSlice } from "./flashcards-slice";
+import { outlineSlice } from "./outline-slice";
 import { quizSlice } from "./quiz-slice";
 import { sessionSlice } from "./session-slice";
 import { uiSlice } from "./ui-slice";
@@ -14,6 +15,7 @@ import { uploadsSlice } from "./uploads-slice";
 const rootReducer = combineReducers({
   chat: chatSlice.reducer,
   flashcards: flashcardsSlice.reducer,
+  outline: outlineSlice.reducer,
   quiz: quizSlice.reducer,
   session: sessionSlice.reducer,
   ui: uiSlice.reducer,

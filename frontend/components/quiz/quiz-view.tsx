@@ -36,10 +36,10 @@ export function QuizView({ course }: { course: Course }) {
   const attempt = useAppSelector((state) => state.quiz.attempts[course.id]);
   const lastSettings = useAppSelector((state) => state.quiz.settings[course.id]) ?? DEFAULT_SETTINGS;
   const { mutation: generate, cancel } = useCancellableGeneration(
-    (settings, signal) => learningToolsApi.quiz(course.id, settings, signal),
+    (settings: QuizSettings, signal) => learningToolsApi.quiz(course.id, settings, signal),
     (quiz, settings) => dispatch(quizStarted({ courseId: course.id, quiz, settings })),
   );
-  const error = generate.isError ? toolErrorMessage(generate.error, "questions") : null;
+  const error = generate.isError ? toolErrorMessage(generate.error, "good enough questions") : null;
 
   let content;
   if (generate.isPending) {

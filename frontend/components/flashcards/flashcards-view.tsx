@@ -36,10 +36,10 @@ export function FlashcardsView({ course }: { course: Course }) {
   const session = useAppSelector((state) => state.flashcards.sessions[course.id]);
   const lastSettings = useAppSelector((state) => state.flashcards.settings[course.id]) ?? DEFAULT_SETTINGS;
   const { mutation: generate, cancel } = useCancellableGeneration(
-    (settings, signal) => learningToolsApi.flashcards(course.id, settings, signal),
+    (settings: QuizSettings, signal) => learningToolsApi.flashcards(course.id, settings, signal),
     (deck, settings) => dispatch(deckStarted({ courseId: course.id, deck, settings })),
   );
-  const error = generate.isError ? toolErrorMessage(generate.error, "cards") : null;
+  const error = generate.isError ? toolErrorMessage(generate.error, "good enough cards") : null;
 
   let content;
   if (generate.isPending) {

@@ -4,6 +4,7 @@ import {
   ChevronRight,
   Layers,
   ListChecks,
+  ListTree,
   MessageSquare,
   MoreHorizontal,
   PanelLeft,
@@ -18,6 +19,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { ErrorState } from "@/components/app/error-state";
 import { ChatView } from "@/components/chat/chat-view";
 import { FlashcardsView } from "@/components/flashcards/flashcards-view";
+import { OutlineView } from "@/components/outline/outline-view";
 import { QuizView } from "@/components/quiz/quiz-view";
 import { SourceViewer } from "@/components/chat/source-viewer";
 import { CourseRail } from "@/components/courses/course-rail";
@@ -127,6 +129,8 @@ function Workspace({ course }: { course: Course }) {
           <QuizView course={course} />
         ) : tool === "flashcards" ? (
           <FlashcardsView course={course} />
+        ) : tool === "outline" ? (
+          <OutlineView course={course} />
         ) : (
           <ChatView course={course} />
         )}
@@ -150,21 +154,28 @@ function Workspace({ course }: { course: Course }) {
   );
 }
 
-export type Tool = "chat" | "quiz" | "flashcards";
+const STUDY_TOOLS = ["outline", "quiz", "flashcards"] as const;
+export type Tool = "chat" | (typeof STUDY_TOOLS)[number];
 
-/** Which study tool the centre shows: ?tool=quiz or ?tool=flashcards, otherwise chat. */
+/** Which study tool the centre shows: ?tool=outline, quiz or flashcards, otherwise chat. */
 export function toolFrom(params: URLSearchParams): Tool {
   const tool = params.get("tool");
-  return tool === "quiz" || tool === "flashcards" ? tool : "chat";
+  return STUDY_TOOLS.find((study) => study === tool) ?? "chat";
 }
 
 const TOOLS: { id: Tool; label: string; icon: typeof MessageSquare }[] = [
   { id: "chat", label: "Chat", icon: MessageSquare },
+  { id: "outline", label: "Outline", icon: ListTree },
   { id: "quiz", label: "Quiz", icon: ListChecks },
   { id: "flashcards", label: "Cards", icon: Layers },
 ];
 
-const TOOL_LABELS: Record<Tool, string> = { chat: "Conversation", quiz: "Quiz", flashcards: "Flashcards" };
+const TOOL_LABELS: Record<Tool, string> = {
+  chat: "Conversation",
+  outline: "Outline",
+  quiz: "Quiz",
+  flashcards: "Flashcards",
+};
 
 function ToolSwitch({ courseId, tool }: { courseId: string; tool: Tool }) {
   return (
@@ -180,7 +191,8 @@ function ToolSwitch({ courseId, tool }: { courseId: string; tool: Tool }) {
           )}
         >
           <Icon aria-hidden />
-          {label}
+          {/* Four labels don't fit beside the menu on a phone: there, only the current tool keeps its word. */}
+          <span className={cn(tool !== id && "max-sm:sr-only")}>{label}</span>
         </Link>
       ))}
     </nav>

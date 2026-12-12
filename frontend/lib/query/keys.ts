@@ -18,4 +18,8 @@ export const queryKeys = {
     list: (courseId?: string) => [...queryKeys.conversations.all, "list", courseId ?? "all"] as const,
     detail: (id: string) => [...queryKeys.conversations.all, "detail", id] as const,
   },
+  outlines: {
+    all: ["outlines"] as const,
+    list: (courseId: string) => [...queryKeys.outlines.all, "list", courseId] as const,
+  },
 };

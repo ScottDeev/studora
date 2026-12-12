@@ -113,3 +113,26 @@ export const deckSchema = z.object({
   cards: z.array(flashcardSchema).min(1),
 });
 export type Deck = z.infer<typeof deckSchema>;
+
+/**
+ * A saved outline of a course or a topic in it: topics in reading order, their subtopics (each cited) and key
+ * concepts. documentIds are the course's ready documents when it was made, to tell when it's out of date.
+ */
+export const outlineSubtopicSchema = z.object({
+  title: z.string(),
+  concepts: z.array(z.object({ term: z.string(), meaning: z.string() })),
+  sources: z.array(sourceSchema),
+});
+export type OutlineSubtopic = z.infer<typeof outlineSubtopicSchema>;
+
+export const outlineSchema = z.object({
+  id: z.string(),
+  topic: z.string().nullable(),
+  documentIds: z.array(z.string()),
+  createdAt: z.string(),
+  topics: z.array(z.object({ title: z.string(), subtopics: z.array(outlineSubtopicSchema).min(1) })).min(1),
+});
+export type Outline = z.infer<typeof outlineSchema>;
+
+/** An outline has no size to pick: only the whole course, or a topic in it. */
+export type OutlineSettings = { topic: string | null };
