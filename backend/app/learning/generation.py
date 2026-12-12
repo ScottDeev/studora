@@ -95,16 +95,16 @@ def build_messages(
     ]
 
 
-def draft(tool: Tool, messages: list[Message], llm: LLMClient) -> tuple[Any, LLMResponse | None, str | None]:
+def draft(schema: type[BaseModel], messages: list[Message], llm: LLMClient) -> tuple[Any, LLMResponse | None, str | None]:
     """One structured call: the parsed draft and the response, or the reason there is no draft."""
     try:
-        response = llm.complete(messages, response_format=tool.schema)
+        response = llm.complete(messages, response_format=schema)
     except litellm.BadRequestError as error:
         if JSON_REJECTED not in str(error):
             raise
         return None, None, "the reply wasn't valid JSON"
     try:
-        return tool.schema.model_validate_json(response.text), response, None
+        return schema.model_validate_json(response.text), response, None
     except ValidationError:
         return None, response, "the reply didn't match the schema"
 
@@ -129,7 +129,7 @@ def generate(
     for attempt in range(1, ATTEMPTS + 1):
         messages = build_messages(tool, passages, count - len(items), topic,
                                   written=[tool.text(item) for item in items], problems=problems)
-        parsed, response, failure = draft(tool, messages, llm)
+        parsed, response, failure = draft(tool.schema, messages, llm)
         if response is not None:
             responses.append(response)
         if failure is not None:
