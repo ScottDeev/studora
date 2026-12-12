@@ -9,7 +9,9 @@ from app.core.firebase import get_firestore
 from app.repositories.documents import DocumentRepository, FirestoreDocumentRepository, InMemoryDocumentRepository
 from app.storage import FileStorage, LocalFileStorage
 from app.learning.generation import learning_client
+from app.core.auth import CurrentUserDep
 from app.llm.client import LLMClient
+from app.llm.routing import client_for
 from app.rag.search import DocumentSearch
 from app.repositories.courses import CourseRepository, FirestoreCourseRepository, InMemoryCourseRepository
 from app.repositories.outlines import FirestoreOutlineRepository, InMemoryOutlineRepository, OutlineRepository
@@ -50,13 +52,14 @@ def get_document_search(embedder: EmbedderDep, store: VectorStoreDep) -> Documen
     return DocumentSearch(embedder, store)
 
 
-def get_llm() -> LLMClient:
-    """The chat model, chosen by the server's settings, never by the client."""
-    return LLMClient()
+def get_llm(user: CurrentUserDep) -> LLMClient:
+    """The chat model for the caller's tier, chosen by the server, never by the client."""
+    return client_for(user.tier)
 
-def get_learning_llm() -> LLMClient:
+
+def get_learning_llm(user: CurrentUserDep) -> LLMClient:
     """The same model, with room for a whole quiz in one reply."""
-    return learning_client()
+    return learning_client(user.tier)
 
 def use_firestore() -> bool:
     return get_settings().data_backend == "firestore"

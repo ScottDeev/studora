@@ -1,7 +1,7 @@
 """Who is making this request: verify the bearer token and return the user. Every owner-scoped endpoint depends on this."""
 import re
 from collections.abc import Callable
-from typing import Annotated, Literal, Protocol
+from typing import Annotated, Protocol
 
 import firebase_admin
 from fastapi import Depends, HTTPException, status
@@ -11,8 +11,7 @@ from pydantic import BaseModel
 
 from app.core.config import get_settings
 from app.core.firebase import get_firebase_app
-
-Tier = Literal["free", "premium"]
+from app.repositories.users import Tier, get_user_repository
 DEV_TOKEN_PREFIX = "dev:"
 USER_ID = re.compile(r"^[A-Za-z0-9_-]{1,128}$")
 
@@ -46,12 +45,21 @@ class DevTokenVerifier:
         return CurrentUser(id=user_id, tier=tier or "free")
 
 
-class FirebaseTokenVerifier:
-    """Accepts Firebase ID tokens: the Admin SDK checks the signature, expiry, issuer and that it's for our project."""
+def free_tier(user_id: str) -> Tier:
+    return "free"
 
-    def __init__(self, app: firebase_admin.App, verify_id_token: Callable[..., dict] = auth.verify_id_token):
+
+class FirebaseTokenVerifier:
+    """Accepts Firebase ID tokens: the Admin SDK checks the signature, expiry, issuer and that it's for our project.
+
+    The tier comes from our own records (tier_of), never from the token: a user can't make themselves premium.
+    """
+
+    def __init__(self, app: firebase_admin.App, verify_id_token: Callable[..., dict] = auth.verify_id_token,
+                 tier_of: Callable[[str], Tier] = free_tier):
         self.app = app
         self.verify_id_token = verify_id_token      # swappable so tests never need a real token or network
+        self.tier_of = tier_of
 
     def verify(self, token: str) -> CurrentUser:
         try:
@@ -61,14 +69,14 @@ class FirebaseTokenVerifier:
         user_id = claims.get("uid", "")
         if not USER_ID.match(user_id):              # it becomes owner_id and part of storage paths
             raise InvalidTokenError("unexpected uid format")
-        return CurrentUser(id=user_id)              # tier stays free until it's read from Firestore, never from the token
+        return CurrentUser(id=user_id, tier=self.tier_of(user_id))
 
 
 
 def get_token_verifier() -> TokenVerifier:
     """The verifier for the configured auth mode (check_settings has already ruled out bad setups)."""
     if get_settings().auth_mode == "firebase":
-        return FirebaseTokenVerifier(get_firebase_app())
+        return FirebaseTokenVerifier(get_firebase_app(), tier_of=get_user_repository().tier)
     return DevTokenVerifier()
 
 

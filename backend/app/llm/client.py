@@ -14,7 +14,7 @@ logger = logging.getLogger(__name__)
 RETRYABLE_ERRORS = (litellm.RateLimitError, litellm.APIConnectionError, litellm.Timeout)
 MAX_ATTEMPTS = 5
 FIRST_BACKOFF_SECONDS = 5.0     # then 10, 20, 40: about 75 s in total, longer than a one-minute rate-limit window
-PROVIDER_KEYS = {"huggingface": "hf_token", "groq": "groq_api_key"}  # model prefix -> Settings field holding its API key
+PROVIDER_KEYS = {"huggingface": "hf_token", "groq": "groq_api_key", "openai": "openai_api_key"}  # model prefix -> Settings field holding its API key
 JSON_REJECTED = "json_validate_failed"   # Groq's error code when a reply didn't match the enforced schema
 
 Message = dict[str, str]
@@ -68,7 +68,12 @@ class LLMClient:
     ):
         self.settings = settings or get_settings()
         self.model = model or self.settings.llm_model
-        self.reasoning_effort = reasoning_effort or self.settings.llm_reasoning_effort
+        # Reasoning effort belongs to a model: a model given here brings its own (or none), and only the
+        # configured model uses LLM_REASONING_EFFORT. Non-reasoning models reject the parameter.
+        if model:
+            self.reasoning_effort = reasoning_effort
+        else:
+            self.reasoning_effort = reasoning_effort or self.settings.llm_reasoning_effort
         self.temperature = self.settings.llm_temperature if temperature is None else temperature
         self.max_tokens = max_tokens or self.settings.llm_max_tokens
 

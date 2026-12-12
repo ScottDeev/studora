@@ -25,6 +25,14 @@ def test_a_tier_claim_in_the_token_is_ignored():
     assert user.tier == "free"
 
 
+def test_the_tier_is_looked_up_by_the_verified_uid():
+    asked = []
+    verifier = FirebaseTokenVerifier(app=None, verify_id_token=lambda token, app: {"uid": "abc", "tier": "free"},
+                                     tier_of=lambda uid: asked.append(uid) or "premium")
+    assert verifier.verify("token").tier == "premium"
+    assert asked == ["abc"]
+
+
 @pytest.mark.parametrize("error", [
     auth.InvalidIdTokenError("bad signature"),
     auth.ExpiredIdTokenError("expired", cause=None),

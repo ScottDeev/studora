@@ -216,3 +216,13 @@ def test_stream_retries_a_rate_limit_while_opening(monkeypatch):
 
     assert failures == []
     assert final.text == "Mitochondria make ATP [1]."
+
+def test_a_model_given_explicitly_brings_its_own_reasoning_effort():
+    settings = make_settings(llm_model="groq/openai/gpt-oss-20b", llm_reasoning_effort="low")
+    assert LLMClient(settings=settings).reasoning_effort == "low"                       # the configured model's
+    assert LLMClient("openai/other", settings).reasoning_effort is None                # not the configured model's
+    assert LLMClient("openai/other", settings, reasoning_effort="high").reasoning_effort == "high"
+
+
+def test_openai_models_get_the_openai_key():
+    assert api_key_for("openai/any-model", make_settings(openai_api_key="sk-test", groq_api_key="gsk_test")) == "sk-test"

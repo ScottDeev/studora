@@ -26,6 +26,8 @@ class Settings(BaseSettings):
     llm_timeout_seconds: float = 60.0
     llm_reasoning_effort: str | None = None   # "low", "medium" or "high" for reasoning models; None for others
     learning_max_tokens: int = 4000      # a quiz is far longer than a chat answer, and reasoning counts too
+    premium_llm_model: str | None = None              # premium users' model; unset: they get the free model too
+    premium_llm_reasoning_effort: str | None = None   # only for reasoning models
     llm_input_price_per_million: float | None = None    # USD per million prompt tokens, from the provider's pricing page
     llm_output_price_per_million: float | None = None   # USD per million completion tokens (reasoning included)
     judge_model: str = "groq/openai/gpt-oss-120b"   # a different, larger model than the one being judged
@@ -40,6 +42,7 @@ class Settings(BaseSettings):
     firebase_web_api_key: SecretStr | None = None   # only for scripts/firebase_token.py; the server never uses it
     hf_token: SecretStr | None = None
     groq_api_key: SecretStr | None = None
+    openai_api_key: SecretStr | None = None
 
 
 @lru_cache
