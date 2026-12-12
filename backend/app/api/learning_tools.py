@@ -1,4 +1,4 @@
-"""Learning tools made from the caller's own course materials: quizzes and flashcards, from a whole course or a topic."""
+"""Learning tools made from the caller's own course materials: quizzes, flashcards and outlines, of a whole course or a topic."""
 import logging
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -13,6 +13,7 @@ from app.api.schemas import ApiModel, RequestModel, ResourceId, Source
 from app.core.auth import CurrentUserDep
 from app.learning.flashcards import generate_deck
 from app.learning.generation import GenerationError
+from app.learning.outline import generate_outline
 from app.learning.quiz import generate_quiz
 from app.learning.sampling import spread_sample
 from app.llm.client import LLMResponse
@@ -71,6 +72,25 @@ class DeckOut(ApiModel):
     topic: str | None
     cards: list[FlashcardOut]
 
+class ConceptOut(ApiModel):
+    term: str
+    meaning: str
+
+
+class SubtopicOut(ApiModel):
+    title: str
+    concepts: list[ConceptOut]
+    sources: list[Source]
+
+
+class TopicOut(ApiModel):
+    title: str
+    subtopics: list[SubtopicOut]
+
+
+class OutlineOut(ApiModel):
+    topic: str | None
+    topics: list[TopicOut]
 
 def choose_passages(
     request: StudyRequest, owner_id: str, courses: CourseRepository, store: VectorStore, search: DocumentSearch
@@ -108,8 +128,10 @@ def model_errors() -> Iterator[None]:
                             detail="The model is busy right now. Try again in a minute.") from error
 
 
-def log_usage(tool: str, owner_id: str, request: StudyRequest, asked: int, kept: int, calls: list[LLMResponse]) -> None:
-    logger.info("%s user=%s course=%s asked=%d kept=%d calls=%d prompt=%s completion=%s",
+def log_usage(tool: str, owner_id: str, request: StudyRequest, asked: int | None, kept: int,
+              calls: list[LLMResponse]) -> None:
+    """One line per generation, for usage and cost. An outline has no count asked for: asked=None."""
+    logger.info("%s user=%s course=%s asked=%s kept=%d calls=%d prompt=%s completion=%s",
                 tool, owner_id, request.course_id, asked, kept, len(calls),
                 sum(r.prompt_tokens or 0 for r in calls), sum(r.completion_tokens or 0 for r in calls))
 
@@ -167,4 +189,36 @@ def create_flashcards(
     return DeckOut(
         topic=request.topic,
         cards=[FlashcardOut(front=c.front, back=c.back, sources=sources_out(c.sources)) for c in deck.cards],
+    )
+
+@router.post("/outline", response_model=OutlineOut)
+def create_outline(
+    request: StudyRequest,
+    user: CurrentUserDep,
+    courses: CourseRepositoryDep,
+    store: VectorStoreDep,
+    search: DocumentSearchDep,
+    llm: LearningLLMDep,
+) -> OutlineOut:
+    """An outline of one of the caller's courses, or of a topic in it: topics, subtopics and key concepts."""
+    passages = choose_passages(request, user.id, courses, store, search)
+    with model_errors():
+        outline = generate_outline(passages, llm, request.topic)
+    log_usage("outline", user.id, request, None, len(outline.topics), outline.llm)
+    return OutlineOut(
+        topic=request.topic,
+        topics=[
+            TopicOut(
+                title=t.title,
+                subtopics=[
+                    SubtopicOut(
+                        title=s.title,
+                        concepts=[ConceptOut(term=c.term, meaning=c.meaning) for c in s.concepts],
+                        sources=sources_out(s.sources),
+                    )
+                    for s in t.subtopics
+                ],
+            )
+            for t in outline.topics
+        ],
     )

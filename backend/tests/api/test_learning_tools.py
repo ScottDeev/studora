@@ -5,6 +5,7 @@ from fastapi.testclient import TestClient
 from app.api.dependencies import get_course_repository, get_document_search, get_learning_llm, get_vector_store
 from app.learning.quiz import DraftQuestion, DraftQuiz
 from app.learning.flashcards import DraftCard, DraftDeck
+from app.learning.outline import DraftConcept, DraftOutline, DraftSubtopic, DraftTopic
 from app.llm.client import LLMResponse
 from app.main import create_app
 from app.rag.vector_store import Passage, SearchResult
@@ -183,7 +184,7 @@ def test_a_deck_is_ten_cards_unless_asked_and_at_most_twenty(courses):
     assert too_many.status_code == 422
 
 
-@pytest.mark.parametrize("tool", ["quiz", "flashcards"])
+@pytest.mark.parametrize("tool", ["quiz", "flashcards", "outline"])
 def test_every_tool_refuses_another_users_course_before_reading_anything(courses, tool):
     store, llm = FakeStore([PASSAGE]), FakeLLM()
     response = client_with(courses, store=store, llm=llm).post(
@@ -198,3 +199,41 @@ def test_flashcards_that_never_pass_the_checks_are_a_502(courses):
         "/api/v1/learning-tools/flashcards", json={"courseId": course_id(courses)}, headers=ALICE)
     assert response.status_code == 502
     assert response.json()["detail"] == "The model's cards didn't pass the checks. Try again."
+
+def outline_reply(sources=(1,)) -> str:
+    return DraftOutline(topics=[DraftTopic(title="Cell energy", subtopics=[
+        DraftSubtopic(sources=list(sources), title="Mitochondria",
+                      concepts=[DraftConcept(term="ATP", meaning="Made by mitochondria.")]),
+    ])]).model_dump_json()
+
+
+def test_an_outline_covers_the_course_with_cited_subtopics(courses):
+    llm = FakeLLM(outline_reply())
+    response = client_with(courses, llm=llm).post(
+        "/api/v1/learning-tools/outline", json={"courseId": course_id(courses)}, headers=ALICE)
+
+    assert response.status_code == 200
+    assert response.json() == {"topic": None, "topics": [{"title": "Cell energy", "subtopics": [{
+        "title": "Mitochondria",
+        "concepts": [{"term": "ATP", "meaning": "Made by mitochondria."}],
+        "sources": [{"number": 1, "documentId": "bio", "documentName": "bio.pdf", "pageStart": 11, "pageEnd": 11,
+                     "text": "Mitochondria make ATP."}],
+    }]}]}
+    assert llm.calls[0][-1]["content"].endswith("Write the outline.")
+
+
+def test_a_topic_outline_uses_the_passages_that_match_it(courses):
+    search = FakeSearch([SearchResult(**PASSAGE.model_dump(), score=0.8)])
+    llm = FakeLLM(outline_reply())
+    response = client_with(courses, search=search, llm=llm).post(
+        "/api/v1/learning-tools/outline", json={"courseId": course_id(courses), "topic": "cell energy"}, headers=ALICE)
+    assert response.status_code == 200
+    assert response.json()["topic"] == "cell energy"
+    assert "Outline only what the passages say about this topic: cell energy" in llm.calls[0][-1]["content"]
+
+
+def test_an_outline_that_never_passes_the_checks_is_a_502(courses):
+    response = client_with(courses, llm=FakeLLM(outline_reply(sources=(9,)))).post(
+        "/api/v1/learning-tools/outline", json={"courseId": course_id(courses)}, headers=ALICE)
+    assert response.status_code == 502
+    assert response.json()["detail"] == "The model's outline didn't pass the checks. Try again."
