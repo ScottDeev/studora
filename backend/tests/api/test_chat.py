@@ -4,6 +4,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.api.dependencies import get_conversation_repository, get_course_repository, get_document_search, get_llm
+from app.core.config import get_settings
 from app.llm.client import LLMResponse
 from app.main import create_app
 from app.repositories.conversations import InMemoryConversationRepository
@@ -227,3 +228,16 @@ def test_a_follow_up_is_searched_as_a_standalone_question_and_answered_in_contex
     assert second_call[-1]["content"].endswith("Student: Where are they found?")
     saved = conversations.messages("alice", conversation_id)[-1]
     assert saved.details.search_query == "Where are mitochondria found?"
+
+def test_questions_stop_at_the_daily_allowance_and_failed_ones_dont_count(monkeypatch):
+    monkeypatch.setenv("FREE_DAILY_QUESTIONS", "1")
+    get_settings.cache_clear()
+    failing = client_with(FakeSearch([SOURCE]), FakeLLM("Mitochondria", fail=True))
+    read_events(failing.post("/api/v1/chat/stream", headers=AUTH, json={"message": "What makes ATP?"}))
+
+    client = client_with(FakeSearch([SOURCE]), FakeLLM("Mitochondria make ATP [1]."))
+    answered = client.post("/api/v1/chat/stream", headers=AUTH, json={"message": "What makes ATP?"})
+    assert read_events(answered)[-1][0] == "done"          # the failed question was given back
+    refused = client.post("/api/v1/chat/stream", headers=AUTH, json={"message": "And ribosomes?"})
+    assert refused.status_code == 429                      # before any stream starts
+    assert "today's questions" in refused.json()["detail"]

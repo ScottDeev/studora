@@ -123,3 +123,13 @@ def test_upload_needs_a_course_and_a_token(setup):
     no_course = setup.client.post("/api/v1/documents", headers=ALICE, files={"file": ("a.pdf", PDF, "application/pdf")})
     assert no_course.status_code == 422
     assert setup.client.get("/api/v1/documents").status_code == 401
+
+def test_uploads_stop_at_the_daily_allowance_and_rejected_files_dont_count(setup, monkeypatch):
+    monkeypatch.setenv("FREE_DAILY_UPLOADS", "1")
+    get_settings.cache_clear()
+    assert setup.upload(data=b"MZ\x90 not a pdf").status_code == 415      # rejected: costs nothing
+    assert setup.upload().status_code == 202
+    refused = setup.upload(name="lecture 2.pdf")
+    assert refused.status_code == 429
+    assert "today's uploads" in refused.json()["detail"]
+    assert len(setup.documents.for_owner("alice")) == 1     # nothing stored for the refused upload

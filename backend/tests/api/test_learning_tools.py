@@ -10,6 +10,7 @@ from app.api.dependencies import (
     get_outline_repository,
     get_vector_store,
 )
+from app.core.config import get_settings
 from app.learning.quiz import DraftQuestion, DraftQuiz
 from app.learning.flashcards import DraftCard, DraftDeck
 from app.learning.outline import DraftConcept, DraftOutline, DraftSubtopic, DraftTopic
@@ -299,3 +300,18 @@ def test_a_failed_outline_leaves_the_saved_one_alone(courses):
         "/api/v1/learning-tools/outline", json={"courseId": course_id(courses)}, headers=ALICE)
     assert failed.status_code == 502
     assert len(outlines.for_course("alice", course_id(courses))) == 1
+
+
+def test_study_sets_stop_at_the_daily_allowance_and_failed_ones_dont_count(courses, monkeypatch):
+    monkeypatch.setenv("FREE_DAILY_STUDY_SETS", "1")
+    get_settings.cache_clear()
+    body = {"courseId": course_id(courses)}
+    failed = client_with(courses, llm=FakeLLM(quiz_reply("What makes ATP?", sources=(9,)))).post(
+        "/api/v1/learning-tools/quiz", json=body, headers=ALICE)
+    assert failed.status_code == 502
+
+    client = client_with(courses, llm=FakeLLM(deck_reply("What makes ATP?")))
+    assert client.post("/api/v1/learning-tools/flashcards", json=body, headers=ALICE).status_code == 200
+    refused = client.post("/api/v1/learning-tools/outline", json=body, headers=ALICE)
+    assert refused.status_code == 429                      # one allowance shared by every study tool
+    assert "study sets" in refused.json()["detail"]

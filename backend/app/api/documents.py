@@ -5,6 +5,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Form, HTTPException, Query, UploadFile, status, BackgroundTasks
 
+from app.api.allowances import AllowanceDep
 from app.api.dependencies import CourseRepositoryDep, DocumentRepositoryDep, FileStorageDep, EmbedderDep, VectorStoreDep, TokenCounterDep
 from app.api.schemas import ID_PATTERN, ApiModel, ResourceId
 from app.core.auth import CurrentUserDep
@@ -67,11 +68,13 @@ def upload_document(
     store: VectorStoreDep,
     count_tokens: TokenCounterDep,
     background_tasks: BackgroundTasks,
+    allowance: AllowanceDep,
 ) -> Document:
     """Store a PDF in one of the caller's courses. Processing happens afterwards; poll the document for its status."""
     if courses.get(user.id, course_id) is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Course not found")
     data = read_pdf(file, get_settings().max_upload_mb * 1024 * 1024)
+    allowance.take("upload")            # after validation: a rejected file doesn't use an upload
     document = new_document(user.id, course_id, new_id(), display_name(file.filename), len(data))
     storage.save(document.storage_path, data)
     documents.add(document)

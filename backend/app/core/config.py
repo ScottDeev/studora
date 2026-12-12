@@ -28,6 +28,13 @@ class Settings(BaseSettings):
     learning_max_tokens: int = 4000      # a quiz is far longer than a chat answer, and reasoning counts too
     premium_llm_model: str | None = None              # premium users' model; unset: they get the free model too
     premium_llm_reasoning_effort: str | None = None   # only for reasoning models
+    # Daily allowances per UTC day (PRD 4.1-4.2: defined limits for free users, higher ones for premium)
+    free_daily_questions: int = 30
+    free_daily_study_sets: int = 10      # outlines, quizzes and flashcard decks together
+    free_daily_uploads: int = 10
+    premium_daily_questions: int = 300
+    premium_daily_study_sets: int = 100
+    premium_daily_uploads: int = 50
     llm_input_price_per_million: float | None = None    # USD per million prompt tokens, from the provider's pricing page
     llm_output_price_per_million: float | None = None   # USD per million completion tokens (reasoning included)
     judge_model: str = "groq/openai/gpt-oss-120b"   # a different, larger model than the one being judged

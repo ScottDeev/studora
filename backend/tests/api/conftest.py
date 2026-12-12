@@ -1,6 +1,8 @@
 import pytest
 
 from app.core.config import get_settings
+from app.repositories.usage_counters import get_usage_counter_repository
+from app.repositories.users import get_user_repository
 
 
 @pytest.fixture(autouse=True)
@@ -15,3 +17,13 @@ def fresh_settings(monkeypatch):
     get_settings.cache_clear()
     yield
     get_settings.cache_clear()
+
+
+@pytest.fixture(autouse=True)
+def fresh_usage():
+    """Each test starts with no usage and nobody's tier set: the in-memory stores are cached for the app's life."""
+    get_usage_counter_repository.cache_clear()
+    get_user_repository.cache_clear()
+    yield
+    get_usage_counter_repository.cache_clear()
+    get_user_repository.cache_clear()

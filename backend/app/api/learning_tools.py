@@ -9,6 +9,7 @@ import litellm
 from fastapi import APIRouter, HTTPException, Query, status
 from pydantic import Field, StringConstraints
 
+from app.api.allowances import AllowanceDep
 from app.api.dependencies import (
     CourseRepositoryDep,
     DocumentRepositoryDep,
@@ -166,10 +167,11 @@ def create_quiz(
     store: VectorStoreDep,
     search: DocumentSearchDep,
     llm: LearningLLMDep,
+    allowance: AllowanceDep,
 ) -> QuizOut:
     """Multiple-choice questions from one of the caller's courses: across all of it, or on a topic."""
     passages = choose_passages(request, user.id, courses, store, search)
-    with model_errors():
+    with allowance.spend("study"), model_errors():
         quiz = generate_quiz(passages, llm, request.count, request.topic)
     log_usage("quiz", user.id, request, request.count, len(quiz.questions), quiz.llm)
     return QuizOut(
@@ -195,10 +197,11 @@ def create_flashcards(
     store: VectorStoreDep,
     search: DocumentSearchDep,
     llm: LearningLLMDep,
+    allowance: AllowanceDep,
 ) -> DeckOut:
     """Flashcards from one of the caller's courses: across all of it, or on a topic."""
     passages = choose_passages(request, user.id, courses, store, search)
-    with model_errors():
+    with allowance.spend("study"), model_errors():
         deck = generate_deck(passages, llm, request.count, request.topic)
     log_usage("flashcards", user.id, request, request.count, len(deck.cards), deck.llm)
     return DeckOut(
@@ -239,10 +242,11 @@ def create_outline(
     store: VectorStoreDep,
     search: DocumentSearchDep,
     llm: LearningLLMDep,
+    allowance: AllowanceDep,
 ) -> OutlineOut:
     """Outline one of the caller's courses, or a topic in it, and save it in place of the last one for that topic."""
     passages = choose_passages(request, user.id, courses, store, search)
-    with model_errors():
+    with allowance.spend("study"), model_errors():
         outline = generate_outline(passages, llm, request.topic)
     log_usage("outline", user.id, request, None, len(outline.topics), outline.llm)
     ready = [d.id for d in documents.for_owner(user.id, request.course_id) if d.processing_status == "completed"]
