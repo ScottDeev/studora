@@ -1,5 +1,9 @@
 # Studora
 
+
+https://github.com/user-attachments/assets/991df63c-3494-4110-8a5d-b6e750a56127
+
+
 **A study assistant that answers only from your own course PDFs, and shows where each answer came from.**
 
 Upload your lecture notes or textbook chapters into a course. Then ask questions, and get answers with numbered citations that open the exact passage. You can also generate quizzes, flashcards and outlines from the same material. When the answer isn't in your documents, Studora says so instead of guessing.
