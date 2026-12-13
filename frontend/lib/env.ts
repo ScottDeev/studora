@@ -1,16 +1,19 @@
 import { z } from "zod";
 
-const schema = z.object({
-  apiUrl: z.url(),
-  firebase: z.object({
-    apiKey: z.string().min(1),
-    authDomain: z.string().min(1),
-    projectId: z.string().min(1),
-    storageBucket: z.string().min(1),
-    messagingSenderId: z.string().min(1),
-    appId: z.string().min(1),
-  }),
+import { isDemoMode } from "@/lib/auth/demo";
+
+const firebaseSchema = z.object({
+  apiKey: z.string().min(1),
+  authDomain: z.string().min(1),
+  projectId: z.string().min(1),
+  storageBucket: z.string().min(1),
+  messagingSenderId: z.string().min(1),
+  appId: z.string().min(1),
 });
+
+const schema = z.object({ apiUrl: z.url(), firebase: firebaseSchema });
+// Demo mode never calls Firebase, so its config may be left empty.
+const demoSchema = z.object({ apiUrl: z.url(), firebase: firebaseSchema.partial() });
 
 export type PublicEnv = z.infer<typeof schema>;
 
@@ -23,7 +26,7 @@ let cached: PublicEnv | undefined;
  */
 export function publicEnv(): PublicEnv {
   if (cached) return cached;
-  const result = schema.safeParse({
+  const result = (isDemoMode() ? demoSchema : schema).safeParse({
     apiUrl: process.env.NEXT_PUBLIC_API_URL,
     firebase: {
       apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY,
@@ -38,6 +41,6 @@ export function publicEnv(): PublicEnv {
     const missing = result.error.issues.map((issue) => issue.path.join(".")).join(", ");
     throw new Error(`Missing or invalid frontend config (${missing}). Copy .env.example to .env.local and fill it in.`);
   }
-  cached = result.data;
+  cached = result.data as PublicEnv;
   return cached;
 }

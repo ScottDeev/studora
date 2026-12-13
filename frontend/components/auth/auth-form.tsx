@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Field, FieldError, FieldGroup, FieldLabel, FieldSeparator } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
+import { isDemoMode, signInAsDemo } from "@/lib/auth/demo";
 import { registerWithEmail, signInWithEmail, signInWithGoogle } from "@/lib/firebase/auth";
 import { authErrorMessage } from "@/lib/firebase/errors";
 
@@ -48,6 +49,29 @@ const COPY = {
  * and GuestRedirect moves the user on. So the buttons stay busy until the page changes.
  */
 export function AuthForm({ mode }: { mode: AuthMode }) {
+  return isDemoMode() ? <DemoSignIn /> : <FirebaseAuthForm mode={mode} />;
+}
+
+/** Local demo mode: no account and no Firebase, one click in. Same page for sign-in and sign-up. */
+function DemoSignIn() {
+  return (
+    <div className="flex flex-col gap-8">
+      <div className="flex flex-col gap-2">
+        <h1 className="text-2xl font-semibold tracking-tight">Try Studora</h1>
+        <p className="text-muted-foreground">
+          This copy runs in local demo mode: no account needed. Your courses and chats are kept in the backend&apos;s
+          memory, so restarting the backend clears them.
+        </p>
+      </div>
+      {/* GuestRedirect moves the user on once the session changes. */}
+      <Button type="button" size="lg" onClick={signInAsDemo}>
+        Continue as demo user
+      </Button>
+    </div>
+  );
+}
+
+function FirebaseAuthForm({ mode }: { mode: AuthMode }) {
   const copy = COPY[mode];
   const [formError, setFormError] = useState<string | null>(null);
   const [googlePending, setGooglePending] = useState(false);
