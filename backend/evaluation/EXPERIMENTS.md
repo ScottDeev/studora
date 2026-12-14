@@ -118,3 +118,30 @@ Results: `results/20261207T080015Z_cite-every-sentence.json` (commit 1a3a57a), a
 - Kept the change. Citation reliability becomes an acceptance check for model routing (reasoning medium, a one-shot
   cited example, OpenAI comparison; several runs each). Frontend shows the retrieved sources even for uncited answers.
 - Small talk after the change: 4/4 plain replies (conversation eval).
+
+## 2026-12-14 · Serving Qwen3-8B on Modal: speed and cold start
+
+`inference/serve.py`: vLLM 0.21.0 on one L4 (24 GB), scale to zero after 5 minutes, thinking off. Speed is the quiz
+snippet (2 passages, 2 questions, 350 prompt tokens); the second of two back-to-back runs is the warm figure, because
+the first after a start includes compiling kernels. Cold start is from the first `/health` request to a 200.
+
+| Setup | Warm speed | Cold start | Engine init |
+|---|---|---|---|
+| bf16, eager | 14 tok/s | 192 s | – |
+| FP8, eager | 15 tok/s (run 1: 10) | 251 s | 128 s |
+| FP8, eager, weights and Triton cache on Volumes | – | 176 s | 114 s |
+| **FP8, CUDA graphs (kept)** | **24 tok/s** (run 1: 15) | 209 s (first start) | 137 s (compile 13 s, cached) |
+
+- **FP8 alone didn't speed anything up.** Halving the weights (16 → 9 GB) should nearly double a memory-bound decode,
+  but vLLM has no tuned FP8 block kernel for the L4 (`Using default W8A8 Block FP8 kernel config`), so it ran at
+  bf16's speed, under half its ~33 tok/s memory ceiling. The overhead was elsewhere.
+- **CUDA graphs gave +60%** (15 → 24 tok/s): eager mode launches every GPU operation from Python, which dominates
+  when one request runs at a time. It costs about 23 s of engine init per cold start.
+- **The 251 s cold start was mostly redone work:** a 52 s weight download (the Volume was never committed) and
+  kernel compiles. `download` now fills the weights cache, and the server commits both Volumes once healthy.
+  What's left (~110–140 s engine init) is mainly profiling and warmup; FlashInfer's sampler JIT is an untested suspect.
+- **Cold starts don't reach students:** while the server isn't ready, the backend answers with Groq
+  (`FALLBACK_LLM_MODEL`). Checked end to end: a cold request answered from groq/openai/gpt-oss-20b in 0.9 s, and the
+  same request 5 minutes later from hosted_vllm/qwen3-8b-fp8 in 2.7 s.
+- Not tried yet: 4-bit AWQ weights (Marlin kernels are tuned for this GPU class), and FlashInfer's sampler off.
+- Single runs on a toy prompt: treat differences under ~2 tok/s and ~20 s as noise.
