@@ -29,6 +29,7 @@ export const coursesApi = {
   list: (signal?: AbortSignal) => api.get("/courses", z.array(courseSchema), signal),
   get: (id: string, signal?: AbortSignal) => api.get(path(id), courseSchema, signal),
   create: (input: CourseInput) => api.post("/courses", input, courseSchema),
+  update: (id: string, input: CourseInput) => api.patch(path(id), input, courseSchema),
   remove: (id: string) => api.delete(path(id)),
 };
 

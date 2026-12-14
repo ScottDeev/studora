@@ -1,4 +1,5 @@
 import { screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import axe from "axe-core";
 import { http, HttpResponse } from "msw";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -90,6 +91,13 @@ describe("accessibility (axe)", () => {
     const { container } = renderWithProviders(<CourseDashboard />);
     await screen.findByText("Algebra");
     expect(await violations(container)).toEqual([]);
+  });
+
+  it("the edit course dialog", async () => {
+    renderWithProviders(<CourseDashboard />);
+    await userEvent.click(await screen.findByRole("button", { name: "Actions for Algebra" }));
+    await userEvent.click(await screen.findByRole("menuitem", { name: "Edit course" }));
+    expect(await violations(await screen.findByRole("dialog", { name: "Edit course" }))).toEqual([]);
   });
 
   it("the course workspace with a cited answer, general knowledge and a bad citation", async () => {

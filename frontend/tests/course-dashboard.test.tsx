@@ -83,6 +83,66 @@ describe("CourseDashboard", () => {
     });
   });
 
+  it("renames a course from its card and shows the saved title", async () => {
+    serve();
+    let sent: unknown;
+    server.use(
+      http.patch(`${API}/courses/old`, async ({ request }) => {
+        sent = await request.json();
+        return HttpResponse.json({ ...older, title: "Linear Algebra", updatedAt: "2026-12-09T10:00:00Z" });
+      }),
+    );
+    renderWithProviders(<CourseDashboard />);
+
+    await userEvent.click(await screen.findByRole("button", { name: "Actions for Algebra" }));
+    await userEvent.click(await screen.findByRole("menuitem", { name: "Edit course" }));
+    const dialog = await screen.findByRole("dialog", { name: "Edit course" });
+    const title = within(dialog).getByLabelText("Title");
+    expect(title).toHaveValue("Algebra");
+    await userEvent.clear(title);
+    await userEvent.type(title, "  Linear Algebra ");
+    await userEvent.click(within(dialog).getByRole("button", { name: "Save changes" }));
+
+    expect(await screen.findByRole("heading", { name: "Linear Algebra" })).toBeInTheDocument();
+    expect(sent).toEqual({ title: "Linear Algebra", description: older.description });
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(toast.success).toHaveBeenCalledWith('Renamed to "Linear Algebra"');
+  });
+
+  it("won't save an empty title, and keeps the dialog open when saving fails", async () => {
+    serve();
+    server.use(
+      http.patch(`${API}/courses/old`, () => HttpResponse.json({ detail: "Course not found" }, { status: 404 })),
+    );
+    renderWithProviders(<CourseDashboard />);
+    await userEvent.click(await screen.findByRole("button", { name: "Actions for Algebra" }));
+    await userEvent.click(await screen.findByRole("menuitem", { name: "Edit course" }));
+    const dialog = await screen.findByRole("dialog", { name: "Edit course" });
+    const title = within(dialog).getByLabelText("Title");
+
+    await userEvent.clear(title);
+    await userEvent.click(within(dialog).getByRole("button", { name: "Save changes" }));
+    expect(await within(dialog).findByText("Give the course a title.")).toBeInTheDocument();
+
+    await userEvent.type(title, "Geometry");
+    await userEvent.click(within(dialog).getByRole("button", { name: "Save changes" }));
+    expect(await within(dialog).findByRole("alert")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Algebra", hidden: true })).toBeInTheDocument(); // behind the modal
+  });
+
+  it("closes without a request when nothing changed", async () => {
+    serve();
+    const patched = vi.fn();
+    server.use(http.patch(`${API}/courses/old`, () => (patched(), HttpResponse.json(older))));
+    renderWithProviders(<CourseDashboard />);
+    await userEvent.click(await screen.findByRole("button", { name: "Actions for Algebra" }));
+    await userEvent.click(await screen.findByRole("menuitem", { name: "Edit course" }));
+    const dialog = await screen.findByRole("dialog", { name: "Edit course" });
+    await userEvent.click(within(dialog).getByRole("button", { name: "Save changes" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(patched).not.toHaveBeenCalled();
+  });
+
   it("explains a lost connection and recovers on retry", async () => {
     server.use(
       http.get(`${API}/courses`, () => HttpResponse.error()),

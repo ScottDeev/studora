@@ -58,6 +58,20 @@ export function useCreateCourse() {
   });
 }
 
+/** Saves a new title or description, then puts the saved course into the list and the course page. */
+export function useUpdateCourse() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, input }: { id: string; input: CourseInput }) => coursesApi.update(id, input),
+    onSuccess: (course) => {
+      queryClient.setQueryData<Course[]>(queryKeys.courses.list(), (old) =>
+        old?.map((item) => (item.id === course.id ? course : item)),
+      );
+      queryClient.setQueryData(queryKeys.courses.detail(course.id), course);
+    },
+  });
+}
+
 /**
  * Removes the course from the list at once and puts it back if the API refuses.
  * The error toast lives here, not in the caller: the card that started the delete is already gone.

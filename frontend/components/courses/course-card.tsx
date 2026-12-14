@@ -1,10 +1,11 @@
 "use client";
 
-import { FileText, MessagesSquare, MoreHorizontal, Trash2 } from "lucide-react";
+import { FileText, MessagesSquare, MoreHorizontal, Pencil, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 
 import { DeleteCourseDialog } from "@/components/courses/delete-course-dialog";
+import { EditCourseDialog } from "@/components/courses/edit-course-dialog";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -42,6 +43,7 @@ export function CourseCard({
   now: number | null;
 }) {
   const [confirmOpen, setConfirmOpen] = useState(false);
+  const [editOpen, setEditOpen] = useState(false);
 
   return (
     <li className="relative">
@@ -100,6 +102,10 @@ export function CourseCard({
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
+          <DropdownMenuItem onSelect={() => setEditOpen(true)}>
+            <Pencil />
+            Edit course
+          </DropdownMenuItem>
           <DropdownMenuItem variant="destructive" onSelect={() => setConfirmOpen(true)}>
             <Trash2 />
             Delete course
@@ -107,6 +113,7 @@ export function CourseCard({
         </DropdownMenuContent>
       </DropdownMenu>
 
+      <EditCourseDialog course={course} open={editOpen} onOpenChange={setEditOpen} />
       <DeleteCourseDialog course={course} counts={counts} open={confirmOpen} onOpenChange={setConfirmOpen} />
     </li>
   );

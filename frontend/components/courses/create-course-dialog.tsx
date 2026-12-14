@@ -2,9 +2,10 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useRouter } from "next/navigation";
-import { useForm, useWatch } from "react-hook-form";
+import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 
+import { CourseFields } from "@/components/courses/course-fields";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -15,17 +16,12 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
-import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
-import { Textarea } from "@/components/ui/textarea";
 import { useCreateCourse } from "@/hooks/use-courses";
 import { describeError } from "@/lib/api/errors";
 import { courseInputSchema, type CourseInput } from "@/lib/api/schemas";
 import { useAppDispatch, useAppSelector } from "@/lib/store";
 import { setCreateCourseOpen } from "@/lib/store/ui-slice";
-
-const DESCRIPTION_MAX = 1000;
 
 /** One dialog for the whole app, opened through Redux from the dashboard or the ⌘K palette. */
 export function CreateCourseDialog() {
@@ -38,8 +34,6 @@ export function CreateCourseDialog() {
     resolver: zodResolver(courseInputSchema),
     defaultValues: { title: "", description: "" },
   });
-  const description = useWatch({ control: form.control, name: "description" });
-  const { errors } = form.formState;
 
   function onOpenChange(next: boolean) {
     dispatch(setCreateCourseOpen(next));
@@ -68,43 +62,7 @@ export function CreateCourseDialog() {
             <DialogDescription>One course per subject. You&apos;ll add its PDFs next.</DialogDescription>
           </DialogHeader>
 
-          <FieldGroup>
-            <Field data-invalid={!!errors.title || undefined}>
-              <FieldLabel htmlFor="course-title">Title</FieldLabel>
-              <Input
-                id="course-title"
-                placeholder="Biology 101"
-                autoComplete="off"
-                autoFocus
-                aria-invalid={!!errors.title}
-                {...form.register("title")}
-              />
-              <FieldError errors={[errors.title]} />
-            </Field>
-
-            <Field data-invalid={!!errors.description || undefined}>
-              <div className="flex items-baseline justify-between">
-                <FieldLabel htmlFor="course-description">
-                  Description <span className="font-normal text-muted-foreground">(optional)</span>
-                </FieldLabel>
-                <span className="text-xs text-muted-foreground tabular-nums">
-                  {description.length}/{DESCRIPTION_MAX}
-                </span>
-              </div>
-              <Textarea
-                id="course-description"
-                placeholder="Cell biology, genetics and evolution. Spring term."
-                rows={3}
-                aria-invalid={!!errors.description}
-                {...form.register("description")}
-              />
-              {errors.description ? (
-                <FieldError errors={[errors.description]} />
-              ) : (
-                <FieldDescription>Helps you tell similar courses apart.</FieldDescription>
-              )}
-            </Field>
-          </FieldGroup>
+          <CourseFields form={form} idPrefix="course" />
 
           {create.isError && (
             <p role="alert" className="text-sm text-destructive">

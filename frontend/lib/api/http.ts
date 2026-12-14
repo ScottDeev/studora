@@ -13,7 +13,7 @@ export class ApiError extends Error {
 
 export const UNREACHABLE = "Can't connect to Studora. Check your internet connection and try again.";
 
-type Method = "GET" | "POST" | "DELETE";
+type Method = "GET" | "POST" | "PATCH" | "DELETE";
 
 export type RequestOptions<T> = {
   method?: Method;
@@ -89,6 +89,7 @@ export function createApiClient(options: ApiClientOptions) {
     get: <T>(path: string, schema?: z.ZodType<T>, signal?: AbortSignal) => request(path, { schema, signal }),
     post: <T>(path: string, body?: unknown, schema?: z.ZodType<T>, signal?: AbortSignal) =>
       request(path, { method: "POST", body, schema, signal }),
+    patch: <T>(path: string, body: unknown, schema?: z.ZodType<T>) => request(path, { method: "PATCH", body, schema }),
     delete: (path: string) => request<void>(path, { method: "DELETE" }),
   };
 }

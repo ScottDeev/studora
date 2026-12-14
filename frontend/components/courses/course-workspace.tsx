@@ -8,6 +8,7 @@ import {
   MessageSquare,
   MoreHorizontal,
   PanelLeft,
+  Pencil,
   SearchX,
   SquarePen,
   Trash2,
@@ -24,6 +25,7 @@ import { QuizView } from "@/components/quiz/quiz-view";
 import { SourceViewer } from "@/components/chat/source-viewer";
 import { CourseRail } from "@/components/courses/course-rail";
 import { DeleteCourseDialog } from "@/components/courses/delete-course-dialog";
+import { EditCourseDialog } from "@/components/courses/edit-course-dialog";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -206,6 +208,7 @@ function TopBar({ course, tool }: { course: Course; tool: Tool }) {
   const streaming = useAppSelector((state) => state.chat.stream.status === "streaming");
   const counts = useCourseCounts()?.get(course.id);
   const [confirmOpen, setConfirmOpen] = useState(false);
+  const [editOpen, setEditOpen] = useState(false);
   const [railOpen, setRailOpen] = useState(false);
 
   // Picking a chat in the mobile rail opens it: the sheet has done its job. (Adjusting state during
@@ -269,6 +272,10 @@ function TopBar({ course, tool }: { course: Course; tool: Tool }) {
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
+            <DropdownMenuItem onSelect={() => setEditOpen(true)}>
+              <Pencil />
+              Edit course
+            </DropdownMenuItem>
             <DropdownMenuItem variant="destructive" onSelect={() => setConfirmOpen(true)}>
               <Trash2 />
               Delete course
@@ -277,6 +284,7 @@ function TopBar({ course, tool }: { course: Course; tool: Tool }) {
         </DropdownMenu>
       </div>
 
+      <EditCourseDialog course={course} open={editOpen} onOpenChange={setEditOpen} />
       <DeleteCourseDialog
         course={course}
         counts={counts}
