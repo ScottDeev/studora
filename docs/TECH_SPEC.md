@@ -342,13 +342,15 @@ The RAG pipeline calls Studora's `LLMClient`, which wraps LiteLLM: completion, s
 
 **Now 🔄:** `groq/openai/gpt-oss-20b` with reasoning effort low. It's open-weight, but Groq serves it.
 
-**In progress 🟡 (Phase 9):** `inference/serve.py`, a Modal app serving `Qwen/Qwen3-8B` with vLLM through an OpenAI-compatible endpoint. The backend calls it with `LLM_MODEL=hosted_vllm/qwen3-8b`; the only backend change is passing `INFERENCE_API_BASE` and `INFERENCE_API_KEY` to that one provider.
-- **Model and GPU:** an 8B open-weight model (Apache-2.0) in bf16 on one L4 (24 GB), with an 8k-token context. Qwen3's thinking mode is off by default, so answers come straight away and fit the token budget.
+**In progress 🟡 (Phase 9):** `inference/serve.py`, a Modal app serving `Qwen/Qwen3-8B-FP8` with vLLM through an OpenAI-compatible endpoint. The backend calls it with `LLM_MODEL=hosted_vllm/qwen3-8b-fp8`, passing `INFERENCE_API_BASE` and `INFERENCE_API_KEY` to that one provider only.
+- **Model and GPU:** an 8B open-weight model (Apache-2.0) in FP8 on one L4 (24 GB), with an 8k-token context. Qwen3's thinking mode is off by default, so answers come straight away and fit the token budget.
+- **Why FP8:** the first deployment in bf16 measured about 14 tokens/s and a 192 s cold start. Decoding is limited by memory bandwidth, so halving the weights should roughly double the speed and halve the loading. Quality is checked with the answer evaluations.
+- **Fallback (`app/llm/fallback.py`):** with `FALLBACK_LLM_MODEL` set (Groq's `gpt-oss-20b`), each request first asks the server's `/health`, cached for 15 s with a 2 s limit. If it isn't ready, the request goes to the fallback, and the check itself wakes the server. If the server fails before its first word (unavailable, timeout, connection error), the request is retried once on the fallback; a stream that has already started isn't. A wrong key or bad request is raised, not hidden. Usage records name the model that actually answered, priced at its own rates.
 - **Image and weights:** the CUDA, vLLM and transformers versions from Modal's own vLLM example. Weights and vLLM's compile cache sit on Modal Volumes, so they download once.
 - **Authentication:** the endpoint is public, but vLLM requires the key from the Modal secret `studora-inference` on every `/v1` request.
 - **Scale-to-zero:** containers stop after 5 idle minutes; the next request pays a cold start. `--enforce-eager` trades some speed for a faster start.
 - **Streaming** comes with vLLM's OpenAI-compatible API, so the chat stream works unchanged.
-- **Still to do:** the first deployment, then measured cold starts, latency, answer quality on the existing evaluations, and cost per answer against Groq.
+- **Still to do:** measure the FP8 deployment (cold start, tokens per second), then compare answer quality and cost per answer with Groq on the existing evaluations.
 
 The candidate is chosen with the Studora evaluations, on quality, citation reliability, structured-output reliability, latency and memory. Cold and warm starts are benchmarked separately. The free compute allowance won't support unlimited users, and the docs will say so.
 

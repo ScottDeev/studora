@@ -8,7 +8,7 @@ from pydantic import BaseModel
 from app.core.auth import CurrentUser
 from app.evaluation.generation_metrics import estimate_cost
 from app.llm.client import LLMResponse
-from app.llm.routing import route_for
+from app.llm.routing import prices_for, route_for
 from app.repositories.ids import new_id
 from app.repositories.usage import UsageRecord, UsageRepository
 
@@ -21,9 +21,9 @@ def usage_recorder(user: CurrentUser, request_type: str, usage: UsageRepository)
     route = route_for(user.tier)
 
     def record(response: LLMResponse) -> None:
-        # Our configured prices first: they're what the provider charges us. LiteLLM's estimate otherwise.
-        cost = estimate_cost(response.prompt_tokens, response.completion_tokens,
-                             route.input_price_per_million, route.output_price_per_million)
+        # Our configured prices for the model that answered (the fallback's, when it stood in); LiteLLM's otherwise.
+        input_price, output_price = prices_for(response.model, user.tier)
+        cost = estimate_cost(response.prompt_tokens, response.completion_tokens, input_price, output_price)
         usage.add(UsageRecord(
             id=new_id(),
             user_id=user.id,

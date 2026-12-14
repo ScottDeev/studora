@@ -82,6 +82,8 @@ class LLMClient:
         temperature: float | None = None,
         max_tokens: int | None = None,
         on_response: Callable[[LLMResponse], None] | None = None,
+        timeout_seconds: float | None = None,
+        max_attempts: int = MAX_ATTEMPTS,
     ):
         self.settings = settings or get_settings()
         self.on_response = on_response      # told about every finished call: how usage gets recorded
@@ -94,6 +96,8 @@ class LLMClient:
             self.reasoning_effort = reasoning_effort or self.settings.llm_reasoning_effort
         self.temperature = self.settings.llm_temperature if temperature is None else temperature
         self.max_tokens = max_tokens or self.settings.llm_max_tokens
+        self.timeout_seconds = timeout_seconds or self.settings.llm_timeout_seconds
+        self.max_attempts = max_attempts      # 1 when a fallback is waiting: better to switch than to back off
 
     def _request(self, messages: list[Message], response_format: type[BaseModel] | None = None) -> dict:
         """The arguments every call sends; reasoning effort and schema only when they're set."""
@@ -102,7 +106,7 @@ class LLMClient:
             "messages": messages,
             "temperature": self.temperature,
             "max_tokens": self.max_tokens,
-            "timeout": self.settings.llm_timeout_seconds,
+            "timeout": self.timeout_seconds,
             "api_key": api_key_for(self.model, self.settings),
         }
         if api_base := api_base_for(self.model, self.settings):
@@ -126,19 +130,19 @@ class LLMClient:
         """Seconds to wait before the next attempt (5, 10, 20, 40), logged so retries are visible."""
         wait = FIRST_BACKOFF_SECONDS * 2 ** (attempt - 1)
         logger.warning("%s: %s, retry %d of %d in %.0fs", self.model, type(error).__name__,
-                       attempt, MAX_ATTEMPTS - 1, wait)
+                       attempt, self.max_attempts - 1, wait)
         return wait
 
     def complete(self, messages: list[Message], response_format: type[BaseModel] | None = None) -> LLMResponse:
         """Get one full reply; with response_format, the provider constrains it to that schema's JSON."""
         request = self._request(messages, response_format)
-        for attempt in range(1, MAX_ATTEMPTS + 1):
+        for attempt in range(1, self.max_attempts + 1):
             started = time.perf_counter()
             try:
                 response = litellm.completion(**request)
                 break
             except RETRYABLE_ERRORS as error:
-                if attempt == MAX_ATTEMPTS:
+                if attempt == self.max_attempts:
                     raise
                 time.sleep(self._backoff(attempt, error))
         choice = response.choices[0]
@@ -157,14 +161,14 @@ class LLMClient:
         Retries only while opening the stream: once text has gone out, retrying would send it twice.
         """
         started = time.perf_counter()
-        for attempt in range(1, MAX_ATTEMPTS + 1):
+        for attempt in range(1, self.max_attempts + 1):
             try:
                 chunks = await litellm.acompletion(
                     **self._request(messages), stream=True, stream_options={"include_usage": True}
                 )
                 break
             except RETRYABLE_ERRORS as error:
-                if attempt == MAX_ATTEMPTS:
+                if attempt == self.max_attempts:
                     raise
                 await asyncio.sleep(self._backoff(attempt, error))
 

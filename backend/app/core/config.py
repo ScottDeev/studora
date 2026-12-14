@@ -61,6 +61,13 @@ class Settings(BaseSettings):
     # Studora's own open-weight model on Modal (inference/serve.py), used with LLM_MODEL=hosted_vllm/<served name>
     inference_api_base: str | None = None       # the deployment's URL followed by /v1
     inference_api_key: SecretStr | None = None   # the key in the Modal secret "studora-inference"
+    inference_timeout_seconds: float = 180.0     # slower than a hosted API: a long quiz at ~25 tokens/s takes a while
+    # The free model's stand-in while our own server is asleep or failing (e.g. groq/openai/gpt-oss-20b).
+    # Unset: no fallback, and a cold server makes free users wait for it.
+    fallback_llm_model: str | None = None
+    fallback_llm_reasoning_effort: str | None = None
+    fallback_llm_input_price_per_million: float | None = None
+    fallback_llm_output_price_per_million: float | None = None
 
 
 @lru_cache
