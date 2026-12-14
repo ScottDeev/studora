@@ -11,7 +11,9 @@ Cost and speed, by design:
 - One L4 GPU (24 GB). Modal bills per second while a container runs, not per token.
 - 8-bit (FP8) weights: generating each token means reading every weight, so speed should be set by how fast the
   GPU moves memory, and FP8 halves the bytes (about 9 GB instead of 16). Measured so far it isn't faster: about
-  11 tokens/s against bf16's 14, because vLLM has no tuned FP8 block kernel for the L4 (see EXPERIMENTS.md).
+  15 tokens/s warm, about bf16's 14, because vLLM has no tuned FP8 block kernel for the L4 (see EXPERIMENTS.md).
+- CUDA graphs on (no --enforce-eager): each step replays recorded GPU work instead of launching every operation
+  from Python, which matters most for one user at a time. It lengthens the cold start, which the fallback covers.
 - It scales to zero after SCALEDOWN_MINUTES without requests, so an idle demo costs nothing. The price is a cold
   start while the GPU starts and loads the model. Students don't wait for it: while the server isn't ready, the
   backend answers with its fallback model (FALLBACK_LLM_MODEL), and its readiness check wakes the server.
@@ -109,7 +111,6 @@ class Server:
             # Qwen3 thinks before answering by default: slower, and the thinking eats the answer's token budget.
             # Studora's prompts want a direct answer, so thinking is off unless a request asks for it.
             "--default-chat-template-kwargs", json.dumps({"enable_thinking": False}),
-            "--enforce-eager",               # skip CUDA graph capture: a faster cold start for a scale-to-zero demo
             "--uvicorn-log-level", "info",
         ]
         # The key goes in through VLLM_API_KEY, never as --api-key: vLLM logs every command-line argument,
