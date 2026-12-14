@@ -14,7 +14,10 @@ logger = logging.getLogger(__name__)
 RETRYABLE_ERRORS = (litellm.RateLimitError, litellm.APIConnectionError, litellm.Timeout)
 MAX_ATTEMPTS = 5
 FIRST_BACKOFF_SECONDS = 5.0     # then 10, 20, 40: about 75 s in total, longer than a one-minute rate-limit window
-PROVIDER_KEYS = {"huggingface": "hf_token", "groq": "groq_api_key", "openai": "openai_api_key"}  # model prefix -> Settings field holding its API key
+PROVIDER_KEYS = {  # model prefix -> Settings field holding its API key
+    "huggingface": "hf_token", "groq": "groq_api_key", "openai": "openai_api_key",
+    "hosted_vllm": "inference_api_key",    # our own vLLM server on Modal
+}
 JSON_REJECTED = "json_validate_failed"   # Groq's error code when a reply didn't match the enforced schema
 
 Message = dict[str, str]
@@ -40,6 +43,19 @@ def api_key_for(model: str, settings: Settings) -> str | None:
     field = PROVIDER_KEYS.get(model.split("/", 1)[0])
     secret = getattr(settings, field) if field else None
     return secret.get_secret_value() if secret else None
+
+
+def api_base_for(model: str, settings: Settings) -> str | None:
+    """Where to send requests: only our own vLLM server has a URL of its own; other providers use LiteLLM's.
+
+    Without INFERENCE_API_BASE, LiteLLM would send a hosted_vllm request, key included, to api.openai.com,
+    so that's refused here before anything is sent.
+    """
+    if model.split("/", 1)[0] != "hosted_vllm":
+        return None
+    if not settings.inference_api_base:
+        raise ValueError(f"{model} needs INFERENCE_API_BASE: your vLLM server's URL followed by /v1")
+    return settings.inference_api_base
 
 
 def usage_fields(usage) -> dict:
@@ -89,6 +105,8 @@ class LLMClient:
             "timeout": self.settings.llm_timeout_seconds,
             "api_key": api_key_for(self.model, self.settings),
         }
+        if api_base := api_base_for(self.model, self.settings):
+            request["api_base"] = api_base
         if self.reasoning_effort:
             request["reasoning_effort"] = self.reasoning_effort
         if response_format is not None:

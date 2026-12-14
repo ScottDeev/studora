@@ -7,7 +7,7 @@ import pytest
 from pydantic import BaseModel
 
 from app.core.config import Settings
-from app.llm.client import LLMClient, api_key_for
+from app.llm.client import LLMClient, api_base_for, api_key_for
 
 @pytest.fixture(autouse=True)
 def isolate_from_environment(monkeypatch):
@@ -26,6 +26,36 @@ def test_api_key_goes_only_to_its_own_provider():
     assert api_key_for("huggingface/meta-llama/Llama-3.1-8B-Instruct", settings) == "hf_test"
     assert api_key_for("groq/llama-3.1-8b-instant", settings) == "gsk_test"
     assert api_key_for("ollama_chat/llama3.2:1b", settings) is None
+
+
+def test_our_own_vllm_server_gets_its_url_and_key_and_no_one_else_does():
+    settings = make_settings(inference_api_base="https://studora--inference.modal.run/v1",
+                             inference_api_key="inference-test", groq_api_key="gsk_test")
+    assert api_key_for("hosted_vllm/qwen3-8b", settings) == "inference-test"
+    assert api_base_for("hosted_vllm/qwen3-8b", settings) == "https://studora--inference.modal.run/v1"
+    assert api_base_for("groq/openai/gpt-oss-20b", settings) is None     # the URL never leaks to other providers
+    assert api_key_for("groq/openai/gpt-oss-20b", settings) == "gsk_test"
+
+
+def test_requests_to_our_vllm_server_carry_its_url(monkeypatch):
+    calls = []
+    monkeypatch.setattr(litellm, "completion", lambda **kwargs: calls.append(kwargs) or fake_response())
+    settings = make_settings(llm_model="hosted_vllm/qwen3-8b", inference_api_base="https://example.modal.run/v1",
+                             inference_api_key="inference-test")
+
+    LLMClient(settings=settings).complete([{"role": "user", "content": "What makes ATP?"}])
+
+    assert calls[0]["api_base"] == "https://example.modal.run/v1" and calls[0]["api_key"] == "inference-test"
+
+
+def test_our_vllm_server_without_a_url_is_refused_before_anything_is_sent(monkeypatch):
+    calls = []
+    monkeypatch.setattr(litellm, "completion", lambda **kwargs: calls.append(kwargs) or fake_response())
+    settings = make_settings(llm_model="hosted_vllm/qwen3-8b", inference_api_key="inference-test")
+
+    with pytest.raises(ValueError, match="INFERENCE_API_BASE"):
+        LLMClient(settings=settings).complete([{"role": "user", "content": "What makes ATP?"}])
+    assert calls == []          # LiteLLM would otherwise send the key to api.openai.com
 
 
 def test_no_key_when_the_token_is_not_set():
@@ -50,7 +80,7 @@ def test_complete_sends_the_settings_and_returns_the_reply(monkeypatch):
     assert response.latency_seconds >= 0
     assert calls[0]["temperature"] == 0.1
     assert calls[0]["api_key"] is None
-    assert "reasoning_effort" not in calls[0]
+    assert "reasoning_effort" not in calls[0] and "api_base" not in calls[0]
 
 def fake_response(prompt_details=None, completion_details=None, finish_reason="stop"):
     """A response shaped like LiteLLM's, built from the fields our client reads."""

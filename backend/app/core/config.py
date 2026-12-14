@@ -13,7 +13,9 @@ class Settings(BaseSettings):
     environment: Literal["development", "test", "production"] = "development"
     frontend_url: str = "http://localhost:3000"
     auth_mode: Literal["dev", "firebase"] = "dev"
-    model_config = SettingsConfigDict(env_file=BACKEND_DIR / ".env", extra="ignore")
+    # An empty value means "not set": GROQ_API_KEY= in .env, or LLM_INPUT_PRICE_PER_MILLION= on the command line
+    # to switch a price off for one run.
+    model_config = SettingsConfigDict(env_file=BACKEND_DIR / ".env", extra="ignore", env_parse_none_str="")
     embedding_model: str = "BAAI/bge-small-en-v1.5"
     embedding_query_instruction: str = "Represent this sentence for searching relevant passages: "
     chroma_path: Path = BACKEND_DIR / "chroma_db"
@@ -56,6 +58,9 @@ class Settings(BaseSettings):
     hf_token: SecretStr | None = None
     groq_api_key: SecretStr | None = None
     openai_api_key: SecretStr | None = None
+    # Studora's own open-weight model on Modal (inference/serve.py), used with LLM_MODEL=hosted_vllm/<served name>
+    inference_api_base: str | None = None       # the deployment's URL followed by /v1
+    inference_api_key: SecretStr | None = None   # the key in the Modal secret "studora-inference"
 
 
 @lru_cache

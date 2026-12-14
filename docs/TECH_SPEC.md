@@ -166,7 +166,7 @@ backend/
 └── tests/                      unit/, api/, integration/ (about 420 tests)
 ```
 
-The Modal serving app will be a separate deployable (`inference/`), so GPU dependencies stay out of the API environment. ⏳
+The Modal serving app is a separate deployable (`inference/serve.py`), so GPU dependencies stay out of the API environment. 🟡 Written; the first deployment and its measurements are next.
 
 ## 4. Authentication and User Management
 
@@ -342,13 +342,13 @@ The RAG pipeline calls Studora's `LLMClient`, which wraps LiteLLM: completion, s
 
 **Now 🔄:** `groq/openai/gpt-oss-20b` with reasoning effort low. It's open-weight, but Groq serves it.
 
-**Planned ⏳ (Phase 9):** a separate Modal app serving the chosen model with vLLM, through an OpenAI-compatible endpoint, so LiteLLM can call it without code changes. It will include:
-- model configuration and GPU choice;
-- a container image and weight loading;
-- health checks and authentication;
-- streaming;
-- latency and resource logging;
-- scale-to-zero.
+**In progress 🟡 (Phase 9):** `inference/serve.py`, a Modal app serving `Qwen/Qwen3-8B` with vLLM through an OpenAI-compatible endpoint. The backend calls it with `LLM_MODEL=hosted_vllm/qwen3-8b`; the only backend change is passing `INFERENCE_API_BASE` and `INFERENCE_API_KEY` to that one provider.
+- **Model and GPU:** an 8B open-weight model (Apache-2.0) in bf16 on one L4 (24 GB), with an 8k-token context. Qwen3's thinking mode is off by default, so answers come straight away and fit the token budget.
+- **Image and weights:** the CUDA, vLLM and transformers versions from Modal's own vLLM example. Weights and vLLM's compile cache sit on Modal Volumes, so they download once.
+- **Authentication:** the endpoint is public, but vLLM requires the key from the Modal secret `studora-inference` on every `/v1` request.
+- **Scale-to-zero:** containers stop after 5 idle minutes; the next request pays a cold start. `--enforce-eager` trades some speed for a faster start.
+- **Streaming** comes with vLLM's OpenAI-compatible API, so the chat stream works unchanged.
+- **Still to do:** the first deployment, then measured cold starts, latency, answer quality on the existing evaluations, and cost per answer against Groq.
 
 The candidate is chosen with the Studora evaluations, on quality, citation reliability, structured-output reliability, latency and memory. Cold and warm starts are benchmarked separately. The free compute allowance won't support unlimited users, and the docs will say so.
 
@@ -518,7 +518,7 @@ All under `/api/v1`. All need a token, except `/health`.
 | GET | `/courses` | list courses | ✅ |
 | GET | `/courses/{id}` | get a course | ✅ |
 | DELETE | `/courses/{id}` | delete a course and everything in it | ✅ |
-| PATCH | `/courses/{id}` | rename a course | ⏳ |
+| PATCH | `/courses/{id}` | rename a course or change its description | ✅ |
 | POST | `/documents` | upload a PDF (multipart) | 🔄 |
 | GET | `/documents?courseId=` | list documents | ✅ |
 | GET | `/documents/{id}` | document details and status | ✅ |
@@ -579,7 +579,7 @@ JUDGE_MODEL=groq/openai/gpt-oss-120b  JUDGE_REASONING_EFFORT=medium
 
 **Frontend:** `NEXT_PUBLIC_API_URL`, `NEXT_PUBLIC_DEMO_MODE`, and the six `NEXT_PUBLIC_FIREBASE_*` web-config values.
 
-Modal settings (`MODAL_ENDPOINT_URL`, a token) come with Phase 9. ⏳
+Modal settings: `INFERENCE_API_BASE` (the deployment's URL plus `/v1`) and `INFERENCE_API_KEY`, used only for `hosted_vllm/` models. ✅
 
 Keys and the service account are never committed. ✅
 
