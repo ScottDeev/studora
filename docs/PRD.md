@@ -192,7 +192,7 @@ Premium features are a separate entitlement layer, not decided by the model prov
 | Users can | Status |
 |---|---|
 | Create, view and delete courses | ✅ Deleting a course also removes its documents, vectors, conversations and outlines. |
-| Rename courses | ⏳ |
+| Rename courses | ✅ Edit a course's title or description from its card or the course page. |
 | Organise documents under courses | ✅ |
 
 ### 5.3 Document Management ✅

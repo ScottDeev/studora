@@ -39,3 +39,21 @@ def test_ids_are_unique(repository):
 
 def test_a_missing_course_is_none(repository):
     assert repository.get("alice", "no-such-course") is None
+
+def test_update_changes_only_the_given_fields_for_the_owner(repository):
+    course = repository.create("alice", "Biology", "Cells")
+
+    renamed = repository.update("alice", course.id, title="Biology 101")
+
+    assert (renamed.title, renamed.description) == ("Biology 101", "Cells")
+    assert renamed.updated_at > course.updated_at and renamed.created_at == course.created_at
+    assert repository.get("alice", course.id) == renamed
+    cleared = repository.update("alice", course.id, description="")
+    assert (cleared.title, cleared.description) == ("Biology 101", "")
+
+
+def test_nobody_else_can_update_a_course(repository):
+    course = repository.create("alice", "Biology")
+    assert repository.update("bob", course.id, title="Mine now") is None
+    assert repository.update("alice", "no-such-course", title="x") is None
+    assert repository.get("alice", course.id).title == "Biology"

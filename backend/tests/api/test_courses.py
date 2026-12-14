@@ -101,3 +101,26 @@ def test_a_malformed_id_is_rejected_before_lookup(client):
 
 def test_courses_need_a_token(client):
     assert client.get("/api/v1/courses").status_code == 401
+
+def test_rename_returns_the_updated_course(client):
+    course = create(client).json()
+
+    response = client.patch(f"/api/v1/courses/{course['id']}", headers=ALICE, json={"title": "  Biology 101 "})
+
+    assert response.status_code == 200
+    renamed = response.json()
+    assert (renamed["title"], renamed["description"]) == ("Biology 101", "Cells")
+    assert client.get(f"/api/v1/courses/{course['id']}", headers=ALICE).json() == renamed
+
+
+def test_another_users_course_cant_be_renamed(client):
+    course_id = create(client).json()["id"]
+    assert client.patch(f"/api/v1/courses/{course_id}", headers=BOB, json={"title": "Mine"}).status_code == 404
+    assert client.get(f"/api/v1/courses/{course_id}", headers=ALICE).json()["title"] == "Biology"
+
+
+@pytest.mark.parametrize("body", [{}, {"title": "  "}, {"title": "x" * 121}, {"title": None, "description": None},
+                                  {"title": "Bio", "ownerId": "bob"}])
+def test_invalid_updates_are_rejected(client, body):
+    course_id = create(client).json()["id"]
+    assert client.patch(f"/api/v1/courses/{course_id}", headers=ALICE, json=body).status_code == 422

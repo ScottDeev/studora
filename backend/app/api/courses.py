@@ -1,9 +1,9 @@
-"""Courses: create, list, read and delete the caller's own courses."""
+"""Courses: create, list, read, rename and delete the caller's own courses."""
 from datetime import datetime
 from typing import Annotated
 
 from fastapi import APIRouter, HTTPException, status
-from pydantic import StringConstraints
+from pydantic import StringConstraints, model_validator
 
 from app.api.dependencies import (
     ConversationRepositoryDep,
@@ -21,9 +21,26 @@ from app.services.courses import delete_course
 router = APIRouter(prefix="/courses", tags=["courses"])
 
 
+Title = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)]
+Description = Annotated[str, StringConstraints(strip_whitespace=True, max_length=1000)]
+
+
 class CourseCreate(RequestModel):
-    title: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)]
-    description: Annotated[str, StringConstraints(strip_whitespace=True, max_length=1000)] = ""
+    title: Title
+    description: Description = ""
+
+
+class CourseUpdate(RequestModel):
+    """Only the fields to change. A title can't be emptied; a description can, with ""."""
+
+    title: Title | None = None
+    description: Description | None = None
+
+    @model_validator(mode="after")
+    def something_to_change(self) -> "CourseUpdate":
+        if self.title is None and self.description is None:
+            raise ValueError("give a title or a description to change")
+        return self
 
 
 class CourseOut(ApiModel):
@@ -55,6 +72,16 @@ def list_courses(user: CurrentUserDep, courses: CourseRepositoryDep) -> list[Cou
 def get_course(course_id: ResourceId, user: CurrentUserDep, courses: CourseRepositoryDep) -> Course:
     """One of the caller's courses."""
     course = courses.get(user.id, course_id)
+    if course is None:
+        raise course_not_found()
+    return course
+
+
+@router.patch("/{course_id}", response_model=CourseOut)
+def update_course(course_id: ResourceId, body: CourseUpdate, user: CurrentUserDep,
+                  courses: CourseRepositoryDep) -> Course:
+    """Rename one of the caller's courses, or change its description."""
+    course = courses.update(user.id, course_id, title=body.title, description=body.description)
     if course is None:
         raise course_not_found()
     return course
