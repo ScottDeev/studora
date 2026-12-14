@@ -70,3 +70,10 @@ def test_unfinished_lists_pending_and_processing_documents_of_every_owner(reposi
                        .model_copy(update={"processing_status": status}))
 
     assert [document.id for document in repository.unfinished()] == [pending.id, processing.id]   # oldest first
+
+
+def test_every_lists_all_owners_documents_whatever_their_status(repository):
+    first = add(repository, document_id="d1")
+    second = repository.add(new_document("bob", "chem", "d2", "acids.pdf", 10)
+                            .model_copy(update={"processing_status": "failed"}))
+    assert [document.id for document in repository.every()] == [first.id, second.id]   # oldest first

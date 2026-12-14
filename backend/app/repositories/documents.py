@@ -48,6 +48,8 @@ class DocumentRepository(Protocol):
 
     def unfinished(self) -> list[Document]: ...
 
+    def every(self) -> list[Document]: ...
+
 
 class InMemoryDocumentRepository:
     """Keeps document records in a dict: for tests and local development."""
@@ -85,6 +87,10 @@ class InMemoryDocumentRepository:
         """Every owner's documents still pending or processing, oldest first. For recovery at startup only."""
         found = [d for d in self.documents.values() if d.processing_status in UNFINISHED]
         return sorted(found, key=lambda document: document.created_at)
+
+    def every(self) -> list[Document]:
+        """Every owner's documents, oldest first. For admin scripts only, such as rebuilding the index."""
+        return sorted(self.documents.values(), key=lambda document: document.created_at)
 
 class FirestoreDocumentRepository:
     """Document records in the Firestore `documents` collection. Every method checks ownerId."""
@@ -130,6 +136,11 @@ class FirestoreDocumentRepository:
         """Every owner's documents still pending or processing, oldest first. For recovery at startup only."""
         query = self.documents.where(filter=FieldFilter("processingStatus", "in", list(UNFINISHED)))
         found = [from_fields(Document, snapshot.id, snapshot.to_dict()) for snapshot in query.stream()]
+        return sorted(found, key=lambda document: document.created_at)
+
+    def every(self) -> list[Document]:
+        """Every owner's documents, oldest first. For admin scripts only, such as rebuilding the index."""
+        found = [from_fields(Document, snapshot.id, snapshot.to_dict()) for snapshot in self.documents.stream()]
         return sorted(found, key=lambda document: document.created_at)
 
 def new_document(owner_id: str, course_id: str, document_id: str, file_name: str, file_size: int) -> Document:

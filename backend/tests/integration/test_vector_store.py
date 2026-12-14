@@ -91,3 +91,17 @@ def test_passages_can_be_limited_to_some_documents(store):
 
     assert [p.text for p in store.passages("alice", "bio", document_ids=["cells"])] == ["c0"]
     assert store.passages("alice", "empty-course") == []
+
+def test_summary_of_an_empty_index_is_empty(store):
+    assert store.summary() == {}
+
+
+def test_summary_counts_each_documents_chunks_and_the_models_that_embedded_them(store):
+    store.replace_document(doc("alice", "bio", "cells"), make_chunks("a", "b"), [[1, 0, 0], [0, 1, 0]], FAKE_MODEL)
+    store.replace_document(doc("bob", "chem", "acids"), make_chunks("c"), [[0, 0, 1]], "other-model")
+
+    summary = store.summary()
+
+    assert summary["cells"].owner_id == "alice" and summary["cells"].chunk_count == 2
+    assert summary["cells"].embedding_models == {FAKE_MODEL}
+    assert summary["acids"].embedding_models == {"other-model"}

@@ -263,7 +263,7 @@ Hosted embedding inference is ⏳. In-process is enough for one instance.
 
 - **Same model for documents and queries.**
 - **The model is recorded** on each document (`embeddingModel`).
-- **Changing the model means re-embedding.** A rebuild script is ⏳.
+- **Changing the model means re-embedding:** `scripts/rebuild_index.py` finds documents embedded with another model and indexes them again.
 - **Embeddings don't depend on the LLM provider.**
 
 ## 8. Vector Database and Retrieval
@@ -284,7 +284,7 @@ Every query filters on `owner_id` and `course_id`, and optionally `document_id`.
 
 **Deployment** needs a persistent volume or managed Chroma (§19). Ephemeral disks are ruled out.
 
-**Rebuilding indexes** from the original files and metadata: ⏳ Phase 9.
+**Rebuilding indexes** from the original files and records: ✅ `scripts/rebuild_index.py` (`--check` to report only, `--all` for everything). A document needs indexing again if its chunks are missing, their count differs from its record, another model embedded them, or its processing never finished. Chunks with no document record are removed, and a document whose file is gone is marked failed and loses its chunks. Run it with the API stopped: both write the same Chroma files.
 
 ### 8.3 Retrieval Baseline ✅
 
@@ -499,7 +499,8 @@ Raw document text and messages are never logged.
 | Processing status is saved | ✅ |
 | Failures are reported | ✅ With a message safe to show. |
 | Idempotent indexing | ✅ Re-processing replaces a document's vectors. |
-| Retry, duplicate-upload protection, index recovery | ⏳ |
+| Index recovery | ✅ `scripts/rebuild_index.py` (§8.2). |
+| Retry, duplicate-upload protection | ⏳ |
 | Recovery for documents left "processing" by a restart | ✅ At startup, pending and processing documents are processed again in the background (`RESUME_UNFINISHED_DOCUMENTS`). |
 
 `BackgroundTasks` isn't a durable queue. It's fine for a single instance and a demo, and the limitation will be documented (§19).
@@ -647,8 +648,8 @@ Retrieval, generation and conversation evaluations run as scripts against the ba
 | 10. Portfolio documentation | Docs, benchmarks and a public demo | 🟡 README, ADRs, experiment log and demo video are done. Benchmarks come after Modal. |
 
 **Phase 9 contents:**
-- **Security pass:** rate limiting, and recovery for documents stuck in processing.
-- **Index rebuild script.**
+- **Security pass:** rate limiting, and recovery for documents stuck in processing. ✅
+- **Index rebuild script.** ✅
 - **The Modal app,** and an open-weight vs Groq vs OpenAI comparison.
 - **Dockerfile and deployment.**
 - **An operational-limits document.**

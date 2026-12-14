@@ -35,6 +35,14 @@ class SearchResult(Passage):
 
     score: float
 
+class IndexedDocument(BaseModel):
+    """What the index holds for one document: whose it is, how many chunks, and which models embedded them."""
+
+    owner_id: str
+    chunk_count: int
+    embedding_models: set[str]
+
+
 Retriever = Callable[[str, int], list[SearchResult]]   # (question, k) -> ranked results, already owner-scoped
 
 class VectorStore:
@@ -103,6 +111,16 @@ class VectorStore:
     def count(self, document_id: str) -> int:
         """How many chunks are stored for a document."""
         return len(self.collection.get(where={"document_id": document_id}, include=[])["ids"])
+
+    def summary(self) -> dict[str, IndexedDocument]:
+        """Every indexed document, by id. Reads all chunk metadata (no vectors or text): for admin checks only."""
+        found: dict[str, IndexedDocument] = {}
+        for metadata in self.collection.get(include=["metadatas"])["metadatas"]:
+            entry = found.setdefault(metadata["document_id"], IndexedDocument(
+                owner_id=metadata["owner_id"], chunk_count=0, embedding_models=set()))
+            entry.chunk_count += 1
+            entry.embedding_models.add(metadata["embedding_model"])
+        return found
 
     def passages(self, owner_id: str, course_id: str, document_ids: list[str] | None = None) -> list[Passage]:
         """Every passage of one owner's course (or of some of its documents), in reading order per document."""
