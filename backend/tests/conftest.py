@@ -1,5 +1,11 @@
 """Fixtures shared by every test folder."""
 import os
+
+# LiteLLM loads the nearest .env into the process environment when it's imported (its "DEV" mode). That would
+# put the settings in backend/.env (lowered limits, models, keys) into every test. "PRODUCTION" turns it off;
+# it must be set before anything imports litellm, which is why it sits above every other import.
+os.environ["LITELLM_MODE"] = "PRODUCTION"
+
 import socket
 import urllib.request
 

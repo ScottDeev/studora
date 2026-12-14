@@ -1,6 +1,6 @@
 import pytest
 
-from app.core.config import get_settings
+from app.core.config import Settings, get_settings
 from app.api.rate_limits import get_model_limiter, get_request_limiter
 from app.repositories.feedback import get_feedback_repository
 from app.repositories.usage import get_usage_repository
@@ -12,9 +12,11 @@ from app.repositories.users import get_user_repository
 def fresh_settings(monkeypatch):
     """Settings are cached; clear the cache around each test so environment changes take effect and don't leak.
 
-    API tests use dev tokens and in-memory storage, whatever your .env sets: they must never reach real Firebase.
-    A test can still override either with setenv.
+    API tests ignore backend/.env entirely: limits, models or keys you set for running the app must never change
+    a test's result. They use dev tokens and in-memory storage, so they can never reach real Firebase.
+    A test can still change any setting with setenv.
     """
+    monkeypatch.setitem(Settings.model_config, "env_file", None)
     monkeypatch.setenv("AUTH_MODE", "dev")
     monkeypatch.setenv("DATA_BACKEND", "memory")
     get_settings.cache_clear()
