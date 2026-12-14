@@ -11,6 +11,9 @@ from app.repositories.fields import from_fields, to_fields
 ProcessingStatus = Literal["pending", "processing", "completed", "failed"]
 
 
+UNFINISHED = ("pending", "processing")   # work that only a running server can finish
+
+
 class Document(BaseModel):
     """An uploaded PDF. Its file lives in file storage; this record tracks it and its processing."""
 
@@ -42,6 +45,8 @@ class DocumentRepository(Protocol):
     def update(self, document: Document) -> bool: ...
 
     def delete(self, owner_id: str, document_id: str) -> bool: ...
+
+    def unfinished(self) -> list[Document]: ...
 
 
 class InMemoryDocumentRepository:
@@ -75,6 +80,11 @@ class InMemoryDocumentRepository:
             return False
         del self.documents[document_id]
         return True
+
+    def unfinished(self) -> list[Document]:
+        """Every owner's documents still pending or processing, oldest first. For recovery at startup only."""
+        found = [d for d in self.documents.values() if d.processing_status in UNFINISHED]
+        return sorted(found, key=lambda document: document.created_at)
 
 class FirestoreDocumentRepository:
     """Document records in the Firestore `documents` collection. Every method checks ownerId."""
@@ -115,6 +125,12 @@ class FirestoreDocumentRepository:
             return False
         self.documents.document(document_id).delete()
         return True
+
+    def unfinished(self) -> list[Document]:
+        """Every owner's documents still pending or processing, oldest first. For recovery at startup only."""
+        query = self.documents.where(filter=FieldFilter("processingStatus", "in", list(UNFINISHED)))
+        found = [from_fields(Document, snapshot.id, snapshot.to_dict()) for snapshot in query.stream()]
+        return sorted(found, key=lambda document: document.created_at)
 
 def new_document(owner_id: str, course_id: str, document_id: str, file_name: str, file_size: int) -> Document:
     """A pending document record, with its file stored at a path the backend chooses."""

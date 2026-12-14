@@ -500,7 +500,7 @@ Raw document text and messages are never logged.
 | Failures are reported | ✅ With a message safe to show. |
 | Idempotent indexing | ✅ Re-processing replaces a document's vectors. |
 | Retry, duplicate-upload protection, index recovery | ⏳ |
-| Recovery for documents left "processing" by a restart | ⏳ |
+| Recovery for documents left "processing" by a restart | ✅ At startup, pending and processing documents are processed again in the background (`RESUME_UNFINISHED_DOCUMENTS`). |
 
 `BackgroundTasks` isn't a durable queue. It's fine for a single instance and a demo, and the limitation will be documented (§19).
 

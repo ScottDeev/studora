@@ -396,7 +396,7 @@ Results are recorded, not judged by impression. ✅ Prompt changes were run too:
 | Handle failed document processing | ✅ A failed status, with a message safe to show. |
 | Handle interrupted streams | ✅ A stopped answer isn't saved. A failed one is given back to the daily allowance; a stopped one still counts. |
 | Handle provider timeouts and errors | ✅ Timeouts, plus clear 429 and 502 errors. |
-| Recoverable document indexes | ⏳ Phase 9: a rebuild script, and recovery for documents left "processing" after a restart. |
+| Recoverable document indexes | 🟡 Uploads cut off by a restart are processed again at startup. A full index rebuild script is ⏳. |
 | No permanent user data on ephemeral storage | ⏳ A deployment decision in Phase 9. |
 
 **Performance**

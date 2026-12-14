@@ -16,7 +16,6 @@ def repository(request):
     return FirestoreConversationRepository(request.getfixturevalue("firestore_client"))
 
 def test_messages_are_kept_in_order_and_move_the_conversation_up(repository):
-    repository = InMemoryConversationRepository()
     conversation = repository.create("alice", "bio", "ATP")
     repository.add_message("alice", conversation.id, "user", "What makes ATP?")
     reply = repository.add_message("alice", conversation.id, "assistant", "Mitochondria [1].",
@@ -26,7 +25,6 @@ def test_messages_are_kept_in_order_and_move_the_conversation_up(repository):
 
 
 def test_owners_never_see_each_others_conversations(repository):
-    repository = InMemoryConversationRepository()
     conversation = repository.create("alice", None, "ATP")
     repository.add_message("alice", conversation.id, "user", "Hi")
     assert repository.get("bob", conversation.id) is None
@@ -37,14 +35,12 @@ def test_owners_never_see_each_others_conversations(repository):
 
 
 def test_listing_can_be_narrowed_to_one_course(repository):
-    repository = InMemoryConversationRepository()
     biology = repository.create("alice", "bio", "ATP")
     repository.create("alice", "chem", "Bonds")
     assert repository.for_owner("alice", "bio") == [biology]
     assert len(repository.for_owner("alice")) == 2
 
 def test_delete_removes_the_conversation_and_its_messages_for_its_owner_only(repository):
-    repository = InMemoryConversationRepository()
     conversation = repository.create("alice", "bio", "ATP")
     repository.add_message("alice", conversation.id, "user", "What makes ATP?")
 

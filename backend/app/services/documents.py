@@ -61,6 +61,29 @@ def process_document(
     return result
 
 
+def resume_unfinished(
+    *,
+    documents: DocumentRepository,
+    storage: FileStorage,
+    embedder: Embedder,
+    store: VectorStore,
+    count_tokens: TokenCounter,
+    max_pages: int,
+) -> int:
+    """Process again every document a restart interrupted, and return how many there were.
+
+    Processing runs inside the API process, so a document still pending or processing when the server starts
+    was cut off by a restart: no other worker can be finishing it. Indexing replaces a document's chunks, so
+    running it again is safe. A document whose file is gone fails with the usual message, never stays stuck.
+    """
+    unfinished = documents.unfinished()
+    for document in unfinished:
+        logger.info("Resuming processing of document %s (was %s)", document.id, document.processing_status)
+        process_document(document, documents=documents, storage=storage, embedder=embedder, store=store,
+                         count_tokens=count_tokens, max_pages=max_pages)
+    return len(unfinished)
+
+
 def remove_document(document: Document, *, documents: DocumentRepository, storage: FileStorage,
                     store: VectorStore) -> None:
     """Delete the record first, so the document disappears at once, then its file and its chunks."""

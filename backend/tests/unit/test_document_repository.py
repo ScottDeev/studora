@@ -60,3 +60,13 @@ def test_an_update_racing_a_delete_reports_the_document_gone(firestore_client):
 
     assert repository.update(document.model_copy(update={"processing_status": "completed"})) is False
     assert not repository.documents.document("d1").get().exists
+
+def test_unfinished_lists_pending_and_processing_documents_of_every_owner(repository):
+    pending = add(repository, document_id="d1")
+    processing = repository.add(new_document("bob", "chem", "d2", "acids.pdf", 10)
+                                .model_copy(update={"processing_status": "processing"}))
+    for document_id, status in (("d3", "completed"), ("d4", "failed")):
+        repository.add(new_document("alice", "bio", document_id, "x.pdf", 1)
+                       .model_copy(update={"processing_status": status}))
+
+    assert [document.id for document in repository.unfinished()] == [pending.id, processing.id]   # oldest first

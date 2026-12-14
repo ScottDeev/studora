@@ -1,5 +1,6 @@
 """The Studora API: builds the FastAPI app and mounts the versioned routes."""
 import asyncio
+import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from fastapi import FastAPI
@@ -16,12 +17,41 @@ from app.api.learning_tools import router as learning_tools_router
 from app.api.feedback import router as feedback_router
 from app.core.firebase import check_firestore, get_firestore
 from app.core.config import get_settings
+from app.api.dependencies import (
+    get_document_repository,
+    get_embedder,
+    get_file_storage,
+    get_token_counter,
+    get_vector_store,
+)
+from app.services.documents import resume_unfinished
+
+logger = logging.getLogger(__name__)
+
+
+def resume_documents() -> None:
+    """Process again the uploads a restart cut off (see resume_unfinished). Never raises: it runs unattended."""
+    try:
+        settings = get_settings()
+        resumed = resume_unfinished(
+            documents=get_document_repository(), storage=get_file_storage(), embedder=get_embedder(),
+            store=get_vector_store(), count_tokens=get_token_counter(), max_pages=settings.max_pages,
+        )
+        if resumed:
+            logger.info("Resumed processing of %d document(s) a restart interrupted", resumed)
+    except Exception:
+        logger.exception("Resuming interrupted documents failed")
+
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-    """Runs once when the server starts: check the services the settings depend on are really there."""
-    if get_settings().data_backend == "firestore":
+    """Runs once when the server starts: check the services the settings depend on are really there,
+    then finish any uploads a restart interrupted, in the background so the server answers meanwhile."""
+    settings = get_settings()
+    if settings.data_backend == "firestore":
         await asyncio.to_thread(check_firestore, get_firestore())
+    if settings.resume_unfinished_documents:
+        app.state.resuming = asyncio.create_task(asyncio.to_thread(resume_documents))   # kept so it isn't collected
     yield
 
 API_PREFIX = "/api/v1"

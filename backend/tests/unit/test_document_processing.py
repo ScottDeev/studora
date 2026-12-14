@@ -103,3 +103,24 @@ def test_remove_deletes_the_record_the_file_and_the_chunks(setup):
     assert setup.store.chunks == {}
     with pytest.raises(FileNotFoundError):
         setup.storage.read(document.storage_path)
+
+def test_resume_processes_again_what_a_restart_cut_off_and_leaves_the_rest(setup):
+    from app.repositories.documents import new_document
+    from app.services.documents import resume_unfinished
+
+    cut_off = setup.upload(pdf_bytes([SENTENCE] * 3))
+    setup.documents.update(cut_off.model_copy(update={"processing_status": "processing"}))
+    lost = new_document("bob", "chem", "d2", "gone.pdf", 10)          # its file never reached storage
+    setup.documents.add(lost)
+    done = new_document("alice", "bio", "d3", "done.pdf", 10).model_copy(update={"processing_status": "completed"})
+    setup.documents.add(done)
+
+    resumed = resume_unfinished(documents=setup.documents, storage=setup.storage, embedder=FakeEmbedder(),
+                                store=setup.store, count_tokens=lambda text: len(text.split()), max_pages=300)
+
+    assert resumed == 2
+    assert setup.documents.get("alice", cut_off.id).processing_status == "completed"
+    assert setup.documents.get("bob", lost.id).processing_status == "failed"
+    assert setup.documents.get("bob", lost.id).error == PROCESSING_FAILED
+    assert setup.documents.get("alice", done.id) == done                # untouched
+    assert setup.documents.unfinished() == []
