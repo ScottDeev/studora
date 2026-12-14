@@ -113,7 +113,8 @@ def test_malformed_reply_is_retried_with_a_correction():
     assert "S1-S2" in retry[3]["content"]
 
 def json_rejected() -> litellm.BadRequestError:
-    return litellm.BadRequestError(message="GroqException - Failed to validate JSON. json_validate_failed",
+    # What LiteLLM raises today: Groq's message only; the error code isn't in it.
+    return litellm.BadRequestError(message="GroqException - Failed to validate JSON. Please adjust your prompt.",
                                    model="groq/judge", llm_provider="groq")
 
 

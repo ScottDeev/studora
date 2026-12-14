@@ -12,7 +12,7 @@ import litellm
 from pydantic import BaseModel, ValidationError
 
 from app.core.config import get_settings
-from app.llm.client import JSON_REJECTED, LLMClient, LLMResponse, Message
+from app.llm.client import LLMClient, LLMResponse, Message, json_rejected
 from app.llm.routing import client_for
 from app.rag.prompts import format_sources
 from app.rag.vector_store import Passage
@@ -102,7 +102,7 @@ def draft(schema: type[BaseModel], messages: list[Message], llm: LLMClient) -> t
     try:
         response = llm.complete(messages, response_format=schema)
     except litellm.BadRequestError as error:
-        if JSON_REJECTED not in str(error):
+        if not json_rejected(error):
             raise
         return None, None, "the reply wasn't valid JSON"
     try:

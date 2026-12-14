@@ -7,7 +7,7 @@ import pytest
 from pydantic import BaseModel
 
 from app.core.config import Settings
-from app.llm.client import LLMClient, api_base_for, api_key_for
+from app.llm.client import LLMClient, api_base_for, api_key_for, json_rejected
 
 @pytest.fixture(autouse=True)
 def isolate_from_environment(monkeypatch):
@@ -277,3 +277,32 @@ def test_a_failing_report_never_breaks_the_call(monkeypatch):
         raise RuntimeError("Firestore is down")
 
     assert LLMClient(settings=make_settings(), on_response=broken).complete([{"role": "user", "content": "Hi"}]).text == "no"
+
+
+def groq_error(message: str) -> litellm.BadRequestError:
+    return litellm.BadRequestError(message=message, model="groq/x", llm_provider="groq")
+
+
+def raised_from(original: Exception, mapped: Exception) -> Exception:
+    """Raise `mapped` while handling `original`, the way LiteLLM maps a provider error, and return it."""
+    try:
+        try:
+            raise original
+        except Exception:
+            raise mapped
+    except Exception as error:
+        return error
+
+
+def test_a_json_rejection_is_recognised_by_groqs_message_alone():
+    assert json_rejected(groq_error("GroqException - Failed to validate JSON. Please adjust your prompt."))
+
+
+def test_a_json_rejection_is_recognised_by_the_code_on_the_original_error():
+    original = RuntimeError('{"error":{"code":"json_validate_failed","failed_generation":""}}')
+    assert json_rejected(raised_from(original, groq_error("GroqException - something else")))
+
+
+def test_other_bad_requests_are_not_json_rejections():
+    original = RuntimeError('{"error":{"code":"context_length_exceeded"}}')
+    assert not json_rejected(raised_from(original, groq_error("GroqException - prompt too long")))

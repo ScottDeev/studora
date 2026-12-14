@@ -1,0 +1,1454 @@
+{
+  "label": "modal-qwen3-8b-fp8",
+  "created_at": "2026-12-14T14:22:58+00:00",
+  "git_commit": "9175d0e",
+  "config": {
+    "dataset": "bio_ch4_v0.jsonl",
+    "document": "bio_ch4_cells.pdf",
+    "embedding_model": "BAAI/bge-small-en-v1.5",
+    "chunk_size": 450,
+    "chunk_overlap": 75,
+    "top_k": 5,
+    "min_relevance_score": 0.5,
+    "llm_model": "hosted_vllm/qwen3-8b-fp8",
+    "llm_reasoning_effort": null,
+    "llm_temperature": 0.1,
+    "judge_model": "groq/openai/gpt-oss-120b",
+    "judge_reasoning_effort": "medium",
+    "input_price_per_million": null,
+    "output_price_per_million": null
+  },
+  "summary": {
+    "outcomes": {
+      "correct_abstention": 2,
+      "missed_abstention": 1,
+      "false_abstention": 0,
+      "answered": 24
+    },
+    "abstention_layers": {
+      "not_in_sources": 1,
+      "low_relevance": 1
+    },
+    "faithfulness": {
+      "overall": 0.9033333333333333,
+      "factual": 0.9583333333333334,
+      "conceptual": 0.8,
+      "synthesis": 0.7291666666666666,
+      "comparison": 1.0,
+      "procedural": 1.0,
+      "unanswerable": 1.0
+    },
+    "citation_coverage": {
+      "overall": 0.7866666666666666,
+      "factual": 0.875,
+      "conceptual": 0.7666666666666666,
+      "synthesis": 0.6875,
+      "comparison": 0.8833333333333333,
+      "procedural": 0.8333333333333333,
+      "unanswerable": 0.0
+    },
+    "citation_precision": {
+      "overall": 0.8819444444444444,
+      "factual": 0.9375,
+      "conceptual": 0.8,
+      "synthesis": 0.875,
+      "comparison": 0.8333333333333334,
+      "procedural": 1.0
+    },
+    "invalid_citations": 0,
+    "judge_errors": 0,
+    "prompt_tokens": 66552,
+    "completion_tokens": 1828,
+    "reasoning_tokens": 0,
+    "mean_llm_latency_seconds": 5.7807629227774875,
+    "total_cost_usd": null
+  },
+  "calibration": {
+    "agreement": 1.0,
+    "sentences": 12,
+    "disagreements": [],
+    "errors": []
+  },
+  "questions": [
+    {
+      "id": "q01",
+      "category": "factual",
+      "outcome": "answered",
+      "abstain_reason": null,
+      "top_score": 0.6254766583442688,
+      "answer": "Robert Hooke coined the term \"cell\" in his 1665 publication *Micrographia* [1].",
+      "general_knowledge": false,
+      "citation_count": 1,
+      "invalid_citations": [],
+      "citation_coverage": 1.0,
+      "faithfulness": {
+        "sentences": [
+          "Robert Hooke coined the term \"cell\" in his 1665 publication *Micrographia* [1]."
+        ],
+        "verdicts": [
+          {
+            "sentence": 1,
+            "reason": "Source 1 states Hooke coined the term “cell” in his 1665 Micrographia",
+            "supported": true,
+            "citation_correct": true
+          }
+        ],
+        "faithfulness": 1.0,
+        "citation_precision": 1.0,
+        "judge": {
+          "text": "{\"verdicts\":[{\"sentence\":1,\"reason\":\"Source 1 states Hooke coined the term “cell” in his 1665 Micrographia\",\"supported\":true,\"citation_correct\":true}]}",
+          "model": "groq/openai/gpt-oss-120b",
+          "prompt_tokens": 2717,
+          "cached_prompt_tokens": null,
+          "completion_tokens": 191,
+          "reasoning_tokens": 136,
+          "finish_reason": "stop",
+          "latency_seconds": 1.2588127500021074,
+          "first_token_seconds": null,
+          "cost_usd": 0.00103222
+        }
+      },
+      "judge_error": null,
+      "prompt_tokens": 2523,
+      "completion_tokens": 26,
+      "reasoning_tokens": 0,
+      "llm_latency_seconds": 3.6201811249993625,
+      "cost_usd": null
+    },
+    {
+      "id": "q02",
+      "category": "factual",
+      "outcome": "answered",
+      "abstain_reason": null,
+      "top_score": 0.7462754845619202,
+      "answer": "Light microscopes used in undergraduate labs can magnify up to approximately 400 times [2].",
+      "general_knowledge": false,
+      "citation_count": 1,
+      "invalid_citations": [],
+      "citation_coverage": 1.0,
+      "faithfulness": {
+        "sentences": [
+          "Light microscopes used in undergraduate labs can magnify up to approximately 400 times [2]."
+        ],
+        "verdicts": [
+          {
+            "sentence": 1,
+            "reason": "Source 2 states that light microscopes used by undergraduates magnify up to approximately 400×, directly supporting the claim.",
+            "supported": true,
+            "citation_correct": true
+          }
+        ],
+        "faithfulness": 1.0,
+        "citation_precision": 1.0,
+        "judge": {
+          "text": "{\"verdicts\":[{\"sentence\":1,\"reason\":\"Source 2 states that light microscopes used by undergraduates magnify up to approximately 400×, directly supporting the claim.\",\"supported\":true,\"citation_correct\":true}]}",
+          "model": "groq/openai/gpt-oss-120b",
+          "prompt_tokens": 2730,
+          "cached_prompt_tokens": null,
+          "completion_tokens": 186,
+          "reasoning_tokens": 126,
+          "finish_reason": "stop",
+          "latency_seconds": 0.9150745830011147,
+          "first_token_seconds": null,
+          "cost_usd": 0.00103296
+        }
+      },
+      "judge_error": null,
+      "prompt_tokens": 2571,
+      "completion_tokens": 22,
+      "reasoning_tokens": 0,
+      "llm_latency_seconds": 2.7232762499988894,
+      "cost_usd": null
+    },
+    {
+      "id": "q03",
+      "category": "factual",
+      "outcome": "answered",
+      "abstain_reason": null,
+      "top_score": 0.8058048486709595,
+      "answer": "Prokaryotic cells are significantly smaller than eukaryotic cells. Prokaryotic cells range in diameter from 0.1 to 5.0 μm, while eukaryotic cells have diameters ranging from 10 to 100 μm [1]. This difference in size is due to the structural complexity of eukaryotic cells, which include membrane-bound organelles and a true nucleus, contributing to their larger size [2].",
+      "general_knowledge": false,
+      "citation_count": 2,
+      "invalid_citations": [],
+      "citation_coverage": 0.6666666666666666,
+      "faithfulness": {
+        "sentences": [
+          "Prokaryotic cells are significantly smaller than eukaryotic cells.",
+          "Prokaryotic cells range in diameter from 0.1 to 5.0 μm, while eukaryotic cells have diameters ranging from 10 to 100 μm [1].",
+          "This difference in size is due to the structural complexity of eukaryotic cells, which include membrane-bound organelles and a true nucleus, contributing to their larger size [2]."
+        ],
+        "verdicts": [
+          {
+            "sentence": 1,
+            "reason": "Source 1 explicitly states prokaryotic cells are significantly smaller than eukaryotic cells.",
+            "supported": true,
+            "citation_correct": null
+          },
+          {
+            "sentence": 2,
+            "reason": "Source 1 provides the prokaryotic diameter range (0.1‑5.0 μm) and the eukaryotic range (10‑100 μm).",
+            "supported": true,
+            "citation_correct": true
+          },
+          {
+            "sentence": 3,
+            "reason": "Source 2 notes eukaryotes have a true nucleus and organelles and are larger, but does not state that structural complexity causes the size difference, so the causal claim is not directly supported; the citation therefore does not fully back the sentence.",
+            "supported": false,
+            "citation_correct": false
+          }
+        ],
+        "faithfulness": 0.6666666666666666,
+        "citation_precision": 0.5,
+        "judge": {
+          "text": "{\n  \"verdicts\": [\n    {\n      \"sentence\": 1,\n      \"reason\": \"Source 1 explicitly states prokaryotic cells are significantly smaller than eukaryotic cells.\",\n      \"supported\": true,\n      \"citation_correct\": null\n    },\n    {\n      \"sentence\": 2,\n      \"reason\": \"Source 1 provides the prokaryotic diameter range (0.1‑5.0 μm) and the eukaryotic range (10‑100 μm).\",\n      \"supported\": true,\n      \"citation_correct\": true\n    },\n    {\n      \"sentence\": 3,\n      \"reason\": \"Source 2 notes eukaryotes have a true nucleus and organelles and are larger, but does not state that structural complexity causes the size difference, so the causal claim is not directly supported; the citation therefore does not fully back the sentence.\",\n      \"supported\": false,\n      \"citation_correct\": false\n    }\n  ]\n}",
+          "model": "groq/openai/gpt-oss-120b",
+          "prompt_tokens": 2810,
+          "cached_prompt_tokens": null,
+          "completion_tokens": 1144,
+          "reasoning_tokens": 924,
+          "finish_reason": "stop",
+          "latency_seconds": 3.425691125001322,
+          "first_token_seconds": null,
+          "cost_usd": 0.00173954
+        }
+      },
+      "judge_error": null,
+      "prompt_tokens": 2561,
+      "completion_tokens": 98,
+      "reasoning_tokens": 0,
+      "llm_latency_seconds": 7.417353374999948,
+      "cost_usd": null
+    },
+    {
+      "id": "q04",
+      "category": "factual",
+      "outcome": "answered",
+      "abstain_reason": null,
+      "top_score": 0.7409797310829163,
+      "answer": "Human cells have 46 chromosomes. [1]",
+      "general_knowledge": false,
+      "citation_count": 1,
+      "invalid_citations": [],
+      "citation_coverage": 1.0,
+      "faithfulness": {
+        "sentences": [
+          "Human cells have 46 chromosomes. [1]"
+        ],
+        "verdicts": [
+          {
+            "sentence": 1,
+            "reason": "Source 1 states humans have 46 chromosomes",
+            "supported": true,
+            "citation_correct": true
+          }
+        ],
+        "faithfulness": 1.0,
+        "citation_precision": 1.0,
+        "judge": {
+          "text": "{\"verdicts\":[{\"sentence\":1,\"reason\":\"Source 1 states humans have 46 chromosomes\",\"supported\":true,\"citation_correct\":true}]}",
+          "model": "groq/openai/gpt-oss-120b",
+          "prompt_tokens": 2720,
+          "cached_prompt_tokens": null,
+          "completion_tokens": 171,
+          "reasoning_tokens": 125,
+          "finish_reason": "stop",
+          "latency_seconds": 1.1550795839975763,
+          "first_token_seconds": null,
+          "cost_usd": 0.00101901
+        }
+      },
+      "judge_error": null,
+      "prompt_tokens": 2534,
+      "completion_tokens": 12,
+      "reasoning_tokens": 0,
+      "llm_latency_seconds": 2.2061452079979063,
+      "cost_usd": null
+    },
+    {
+      "id": "q05",
+      "category": "factual",
+      "outcome": "answered",
+      "abstain_reason": null,
+      "top_score": 0.7573326230049133,
+      "answer": "The folds of the inner mitochondrial membrane are called cristae [1].",
+      "general_knowledge": false,
+      "citation_count": 1,
+      "invalid_citations": [],
+      "citation_coverage": 1.0,
+      "faithfulness": {
+        "sentences": [
+          "The folds of the inner mitochondrial membrane are called cristae [1]."
+        ],
+        "verdicts": [
+          {
+            "sentence": 1,
+            "reason": "Source 1 explicitly says the inner membrane folds are called cristae",
+            "supported": true,
+            "citation_correct": true
+          }
+        ],
+        "faithfulness": 1.0,
+        "citation_precision": 1.0,
+        "judge": {
+          "text": "{\"verdicts\":[{\"sentence\":1,\"reason\":\"Source 1 explicitly says the inner membrane folds are called cristae\",\"supported\":true,\"citation_correct\":true}]}",
+          "model": "groq/openai/gpt-oss-120b",
+          "prompt_tokens": 2733,
+          "cached_prompt_tokens": 512,
+          "completion_tokens": 217,
+          "reasoning_tokens": 166,
+          "finish_reason": "stop",
+          "latency_seconds": 1.2420093750006345,
+          "first_token_seconds": null,
+          "cost_usd": 0.0009714799999999999
+        }
+      },
+      "judge_error": null,
+      "prompt_tokens": 2561,
+      "completion_tokens": 15,
+      "reasoning_tokens": 0,
+      "llm_latency_seconds": 2.182508375000907,
+      "cost_usd": null
+    },
+    {
+      "id": "q06",
+      "category": "factual",
+      "outcome": "answered",
+      "abstain_reason": null,
+      "top_score": 0.7705918550491333,
+      "answer": "The proteins that hold neighboring cells together in a tight junction are predominantly claudins and occludins [3].",
+      "general_knowledge": false,
+      "citation_count": 1,
+      "invalid_citations": [],
+      "citation_coverage": 1.0,
+      "faithfulness": {
+        "sentences": [
+          "The proteins that hold neighboring cells together in a tight junction are predominantly claudins and occludins [3]."
+        ],
+        "verdicts": [
+          {
+            "sentence": 1,
+            "reason": "Source 3 states tight junctions are held together mainly by claudins and occludins.",
+            "supported": true,
+            "citation_correct": true
+          }
+        ],
+        "faithfulness": 1.0,
+        "citation_precision": 1.0,
+        "judge": {
+          "text": "{\"verdicts\":[{\"sentence\":1,\"reason\":\"Source 3 states tight junctions are held together mainly by claudins and occludins.\",\"supported\":true,\"citation_correct\":true}]}",
+          "model": "groq/openai/gpt-oss-120b",
+          "prompt_tokens": 2766,
+          "cached_prompt_tokens": null,
+          "completion_tokens": 292,
+          "reasoning_tokens": 236,
+          "finish_reason": "stop",
+          "latency_seconds": 1.3513146250006685,
+          "first_token_seconds": null,
+          "cost_usd": 0.0011201000000000002
+        }
+      },
+      "judge_error": null,
+      "prompt_tokens": 2610,
+      "completion_tokens": 24,
+      "reasoning_tokens": 0,
+      "llm_latency_seconds": 2.890982291999535,
+      "cost_usd": null
+    },
+    {
+      "id": "q07",
+      "category": "factual",
+      "outcome": "answered",
+      "abstain_reason": null,
+      "top_score": 0.8153653144836426,
+      "answer": "Microtubules have a diameter of about 25 nm [1].",
+      "general_knowledge": false,
+      "citation_count": 1,
+      "invalid_citations": [],
+      "citation_coverage": 1.0,
+      "faithfulness": {
+        "sentences": [
+          "Microtubules have a diameter of about 25 nm [1]."
+        ],
+        "verdicts": [
+          {
+            "sentence": 1,
+            "reason": "Source [1] states microtubules have a diameter of about 25 nm",
+            "supported": true,
+            "citation_correct": true
+          }
+        ],
+        "faithfulness": 1.0,
+        "citation_precision": 1.0,
+        "judge": {
+          "text": "{\"verdicts\":[{\"sentence\":1,\"reason\":\"Source [1] states microtubules have a diameter of about 25 nm\",\"supported\":true,\"citation_correct\":true}]}",
+          "model": "groq/openai/gpt-oss-120b",
+          "prompt_tokens": 2739,
+          "cached_prompt_tokens": null,
+          "completion_tokens": 174,
+          "reasoning_tokens": 121,
+          "finish_reason": "stop",
+          "latency_seconds": 1.9287916659995972,
+          "first_token_seconds": null,
+          "cost_usd": 0.00102741
+        }
+      },
+      "judge_error": null,
+      "prompt_tokens": 2575,
+      "completion_tokens": 17,
+      "reasoning_tokens": 0,
+      "llm_latency_seconds": 3.5640418749972014,
+      "cost_usd": null
+    },
+    {
+      "id": "q08",
+      "category": "factual",
+      "outcome": "answered",
+      "abstain_reason": null,
+      "top_score": 0.7951355576515198,
+      "answer": "Prokaryotes do not have mitochondria. Mitochondria are found in animal cells and plant cells. These organelles are responsible for the majority of ATP produced in the cell [1][4].",
+      "general_knowledge": false,
+      "citation_count": 2,
+      "invalid_citations": [],
+      "citation_coverage": 0.3333333333333333,
+      "faithfulness": {
+        "sentences": [
+          "Prokaryotes do not have mitochondria.",
+          "Mitochondria are found in animal cells and plant cells.",
+          "These organelles are responsible for the majority of ATP produced in the cell [1][4]."
+        ],
+        "verdicts": [
+          {
+            "sentence": 1,
+            "reason": "Source 2 states prokaryotes lack any membrane‑bound organelles, so they have no mitochondria.",
+            "supported": true,
+            "citation_correct": null
+          },
+          {
+            "sentence": 2,
+            "reason": "Sources 1 and 4 describe mitochondria as organelles of eukaryotic cells, which include animal and plant cells.",
+            "supported": true,
+            "citation_correct": null
+          },
+          {
+            "sentence": 3,
+            "reason": "Source 1 explicitly says mitochondria are responsible for the majority of ATP produced in the cell.",
+            "supported": true,
+            "citation_correct": true
+          }
+        ],
+        "faithfulness": 1.0,
+        "citation_precision": 1.0,
+        "judge": {
+          "text": "{\"verdicts\":[{\"sentence\":1,\"reason\":\"Source 2 states prokaryotes lack any membrane‑bound organelles, so they have no mitochondria.\",\"supported\":true,\"citation_correct\":null},{\"sentence\":2,\"reason\":\"Sources 1 and 4 describe mitochondria as organelles of eukaryotic cells, which include animal and plant cells.\",\"supported\":true,\"citation_correct\":null},{\"sentence\":3,\"reason\":\"Source 1 explicitly says mitochondria are responsible for the majority of ATP produced in the cell.\",\"supported\":true,\"citation_correct\":true}]}",
+          "model": "groq/openai/gpt-oss-120b",
+          "prompt_tokens": 2734,
+          "cached_prompt_tokens": 512,
+          "completion_tokens": 988,
+          "reasoning_tokens": 854,
+          "finish_reason": "stop",
+          "latency_seconds": 3.3067008329999226,
+          "first_token_seconds": null,
+          "cost_usd": 0.00151922
+        }
+      },
+      "judge_error": null,
+      "prompt_tokens": 2546,
+      "completion_tokens": 43,
+      "reasoning_tokens": 0,
+      "llm_latency_seconds": 4.165832792001311,
+      "cost_usd": null
+    },
+    {
+      "id": "q09",
+      "category": "conceptual",
+      "outcome": "answered",
+      "abstain_reason": null,
+      "top_score": 0.7196287512779236,
+      "answer": "A cell cannot just keep growing bigger because as it increases in size, its surface area-to-volume ratio decreases [1][2][3]. This reduction in surface area-to-volume ratio means the plasma membrane does not have enough surface area to support the increased volume, leading to inefficiencies in processes like diffusion [1][2][3]. If a cell grows too large, it may not be able to maintain proper nutrient uptake and waste removal, which can ultimately lead to the cell's death or division to become more efficient [1][2][3].",
+      "general_knowledge": false,
+      "citation_count": 3,
+      "invalid_citations": [],
+      "citation_coverage": 1.0,
+      "faithfulness": {
+        "sentences": [
+          "A cell cannot just keep growing bigger because as it increases in size, its surface area-to-volume ratio decreases [1][2][3].",
+          "This reduction in surface area-to-volume ratio means the plasma membrane does not have enough surface area to support the increased volume, leading to inefficiencies in processes like diffusion [1][2][3].",
+          "If a cell grows too large, it may not be able to maintain proper nutrient uptake and waste removal, which can ultimately lead to the cell's death or division to become more efficient [1][2][3]."
+        ],
+        "verdicts": [
+          {
+            "sentence": 1,
+            "reason": "Sources 1-3 state that surface area-to-volume ratio decreases as cell size increases, implying cells cannot keep growing indefinitely.",
+            "supported": true,
+            "citation_correct": true
+          },
+          {
+            "sentence": 2,
+            "reason": "Sources 1-3 explain that reduced SA:V leaves insufficient membrane area for diffusion, causing inefficiency in processes like diffusion.",
+            "supported": true,
+            "citation_correct": true
+          },
+          {
+            "sentence": 3,
+            "reason": "Sources 1-3 note that large cells lack enough surface area for diffusion, leading to impaired nutrient/waste exchange and may cause death or division.",
+            "supported": true,
+            "citation_correct": true
+          }
+        ],
+        "faithfulness": 1.0,
+        "citation_precision": 1.0,
+        "judge": {
+          "text": "{\"verdicts\":[{\"sentence\":1,\"reason\":\"Sources 1-3 state that surface area-to-volume ratio decreases as cell size increases, implying cells cannot keep growing indefinitely.\",\"supported\":true,\"citation_correct\":true},{\"sentence\":2,\"reason\":\"Sources 1-3 explain that reduced SA:V leaves insufficient membrane area for diffusion, causing inefficiency in processes like diffusion.\",\"supported\":true,\"citation_correct\":true},{\"sentence\":3,\"reason\":\"Sources 1-3 note that large cells lack enough surface area for diffusion, leading to impaired nutrient/waste exchange and may cause death or division.\",\"supported\":true,\"citation_correct\":true}]}",
+          "model": "groq/openai/gpt-oss-120b",
+          "prompt_tokens": 2843,
+          "cached_prompt_tokens": null,
+          "completion_tokens": 1335,
+          "reasoning_tokens": 1188,
+          "finish_reason": "stop",
+          "latency_seconds": 3.2870366249990184,
+          "first_token_seconds": null,
+          "cost_usd": 0.00188604
+        }
+      },
+      "judge_error": null,
+      "prompt_tokens": 2565,
+      "completion_tokens": 111,
+      "reasoning_tokens": 0,
+      "llm_latency_seconds": 8.317037958000583,
+      "cost_usd": null
+    },
+    {
+      "id": "q10",
+      "category": "conceptual",
+      "outcome": "answered",
+      "abstain_reason": null,
+      "top_score": 0.7520512342453003,
+      "answer": "Mitochondria are called the powerhouse of the cell because they are responsible for producing adenosine triphosphate (ATP), the cell’s main energy-carrying molecule [1]. This process occurs through cellular respiration, which uses the chemical energy in glucose and other nutrients to generate ATP [1].",
+      "general_knowledge": false,
+      "citation_count": 1,
+      "invalid_citations": [],
+      "citation_coverage": 1.0,
+      "faithfulness": {
+        "sentences": [
+          "Mitochondria are called the powerhouse of the cell because they are responsible for producing adenosine triphosphate (ATP), the cell’s main energy-carrying molecule [1].",
+          "This process occurs through cellular respiration, which uses the chemical energy in glucose and other nutrients to generate ATP [1]."
+        ],
+        "verdicts": [
+          {
+            "sentence": 1,
+            "reason": "Source [1] states mitochondria are called powerhouses because they make ATP, the main energy carrier",
+            "supported": true,
+            "citation_correct": true
+          },
+          {
+            "sentence": 2,
+            "reason": "Source [1] describes cellular respiration using glucose and nutrients to make ATP",
+            "supported": true,
+            "citation_correct": true
+          }
+        ],
+        "faithfulness": 1.0,
+        "citation_precision": 1.0,
+        "judge": {
+          "text": "{\"verdicts\":[{\"sentence\":1,\"reason\":\"Source [1] states mitochondria are called powerhouses because they make ATP, the main energy carrier\",\"supported\":true,\"citation_correct\":true},{\"sentence\":2,\"reason\":\"Source [1] describes cellular respiration using glucose and nutrients to make ATP\",\"supported\":true,\"citation_correct\":true}]}",
+          "model": "groq/openai/gpt-oss-120b",
+          "prompt_tokens": 2751,
+          "cached_prompt_tokens": null,
+          "completion_tokens": 448,
+          "reasoning_tokens": 363,
+          "finish_reason": "stop",
+          "latency_seconds": 1.570325041997421,
+          "first_token_seconds": null,
+          "cost_usd": 0.0012259100000000002
+        }
+      },
+      "judge_error": null,
+      "prompt_tokens": 2541,
+      "completion_tokens": 63,
+      "reasoning_tokens": 0,
+      "llm_latency_seconds": 5.714257457999338,
+      "cost_usd": null
+    },
+    {
+      "id": "q11",
+      "category": "conceptual",
+      "outcome": "answered",
+      "abstain_reason": null,
+      "top_score": 0.7247902750968933,
+      "answer": "Living cells cannot be viewed with an electron microscope because the specimen must be prepared in a vacuum, which kills the cells [3]. Additionally, electrons have short wavelengths that move best in a vacuum, making it impossible to view living cells with this type of microscope [3].",
+      "general_knowledge": false,
+      "citation_count": 1,
+      "invalid_citations": [],
+      "citation_coverage": 1.0,
+      "faithfulness": {
+        "sentences": [
+          "Living cells cannot be viewed with an electron microscope because the specimen must be prepared in a vacuum, which kills the cells [3].",
+          "Additionally, electrons have short wavelengths that move best in a vacuum, making it impossible to view living cells with this type of microscope [3]."
+        ],
+        "verdicts": [
+          {
+            "sentence": 1,
+            "reason": "Source 3 states that specimen preparation kills the sample and that living cells cannot be viewed with an electron microscope",
+            "supported": true,
+            "citation_correct": true
+          },
+          {
+            "sentence": 2,
+            "reason": "Source 3 notes electrons have short wavelengths that require a vacuum, preventing viewing of living cells",
+            "supported": true,
+            "citation_correct": true
+          }
+        ],
+        "faithfulness": 1.0,
+        "citation_precision": 1.0,
+        "judge": {
+          "text": "{\"verdicts\":[{\"sentence\":1,\"reason\":\"Source 3 states that specimen preparation kills the sample and that living cells cannot be viewed with an electron microscope\",\"supported\":true,\"citation_correct\":true},{\"sentence\":2,\"reason\":\"Source 3 notes electrons have short wavelengths that require a vacuum, preventing viewing of living cells\",\"supported\":true,\"citation_correct\":true}]}",
+          "model": "groq/openai/gpt-oss-120b",
+          "prompt_tokens": 2790,
+          "cached_prompt_tokens": null,
+          "completion_tokens": 553,
+          "reasoning_tokens": 461,
+          "finish_reason": "stop",
+          "latency_seconds": 1.9916347910002514,
+          "first_token_seconds": null,
+          "cost_usd": 0.0013133300000000001
+        }
+      },
+      "judge_error": null,
+      "prompt_tokens": 2575,
+      "completion_tokens": 55,
+      "reasoning_tokens": 0,
+      "llm_latency_seconds": 4.731106875002297,
+      "cost_usd": null
+    },
+    {
+      "id": "q12",
+      "category": "conceptual",
+      "outcome": "answered",
+      "abstain_reason": null,
+      "top_score": 0.6305865049362183,
+      "answer": "When a houseplant is not watered for several days, the water concentration in the soil becomes lower than that in the plant. This causes water to move out of the central vacuoles and cytoplasm of the plant cells [1]. As the central vacuole shrinks, it loses its ability to support the cell wall, leading to the wilting appearance of the plant.",
+      "general_knowledge": false,
+      "citation_count": 1,
+      "invalid_citations": [],
+      "citation_coverage": 0.3333333333333333,
+      "faithfulness": {
+        "sentences": [
+          "When a houseplant is not watered for several days, the water concentration in the soil becomes lower than that in the plant.",
+          "This causes water to move out of the central vacuoles and cytoplasm of the plant cells [1].",
+          "As the central vacuole shrinks, it loses its ability to support the cell wall, leading to the wilting appearance of the plant."
+        ],
+        "verdicts": [
+          {
+            "sentence": 1,
+            "reason": "Supported by source 1 describing lower soil water concentration after not watering.",
+            "supported": true,
+            "citation_correct": null
+          },
+          {
+            "sentence": 2,
+            "reason": "Source 1 states water moves out of vacuoles and cytoplasm.",
+            "supported": true,
+            "citation_correct": true
+          },
+          {
+            "sentence": 3,
+            "reason": "Source 1 explains vacuole shrinkage reduces wall support causing wilting.",
+            "supported": true,
+            "citation_correct": null
+          }
+        ],
+        "faithfulness": 1.0,
+        "citation_precision": 1.0,
+        "judge": {
+          "text": "{\n  \"verdicts\": [\n    {\n      \"sentence\": 1,\n      \"reason\": \"Supported by source 1 describing lower soil water concentration after not watering.\",\n      \"supported\": true,\n      \"citation_correct\": null\n    },\n    {\n      \"sentence\": 2,\n      \"reason\": \"Source 1 states water moves out of vacuoles and cytoplasm.\",\n      \"supported\": true,\n      \"citation_correct\": true\n    },\n    {\n      \"sentence\": 3,\n      \"reason\": \"Source 1 explains vacuole shrinkage reduces wall support causing wilting.\",\n      \"supported\": true,\n      \"citation_correct\": null\n    }\n  ]\n}",
+          "model": "groq/openai/gpt-oss-120b",
+          "prompt_tokens": 2799,
+          "cached_prompt_tokens": 512,
+          "completion_tokens": 564,
+          "reasoning_tokens": 409,
+          "finish_reason": "stop",
+          "latency_seconds": 1.702878583000711,
+          "first_token_seconds": null,
+          "cost_usd": 0.00123963
+        }
+      },
+      "judge_error": null,
+      "prompt_tokens": 2566,
+      "completion_tokens": 79,
+      "reasoning_tokens": 0,
+      "llm_latency_seconds": 7.243408541999088,
+      "cost_usd": null
+    },
+    {
+      "id": "q13",
+      "category": "conceptual",
+      "outcome": "answered",
+      "abstain_reason": null,
+      "top_score": 0.649935781955719,
+      "answer": "Microvilli demonstrate the idea of form following function by increasing the surface area of the cell membrane, which enhances the cell's ability to absorb nutrients or secrete substances efficiently [3]. This structural adaptation supports the cell's functional needs, such as in the small intestine where microvilli aid in nutrient absorption.",
+      "general_knowledge": false,
+      "citation_count": 1,
+      "invalid_citations": [],
+      "citation_coverage": 0.5,
+      "faithfulness": {
+        "sentences": [
+          "Microvilli demonstrate the idea of form following function by increasing the surface area of the cell membrane, which enhances the cell's ability to absorb nutrients or secrete substances efficiently [3].",
+          "This structural adaptation supports the cell's functional needs, such as in the small intestine where microvilli aid in nutrient absorption."
+        ],
+        "verdicts": [
+          {
+            "sentence": 1,
+            "reason": "Source 3 mentions increasing membrane surface area by folds but does not mention microvilli, so the claim is not found in the sources.",
+            "supported": false,
+            "citation_correct": false
+          },
+          {
+            "sentence": 2,
+            "reason": "No source mentions microvilli in the small intestine or their role in nutrient absorption.",
+            "supported": false,
+            "citation_correct": null
+          }
+        ],
+        "faithfulness": 0.0,
+        "citation_precision": 0.0,
+        "judge": {
+          "text": "{\"verdicts\":[{\"sentence\":1,\"reason\":\"Source 3 mentions increasing membrane surface area by folds but does not mention microvilli, so the claim is not found in the sources.\",\"supported\":false,\"citation_correct\":false},{\"sentence\":2,\"reason\":\"No source mentions microvilli in the small intestine or their role in nutrient absorption.\",\"supported\":false,\"citation_correct\":null}]}",
+          "model": "groq/openai/gpt-oss-120b",
+          "prompt_tokens": 2764,
+          "cached_prompt_tokens": null,
+          "completion_tokens": 671,
+          "reasoning_tokens": 575,
+          "finish_reason": "stop",
+          "latency_seconds": 1.8864684589971148,
+          "first_token_seconds": null,
+          "cost_usd": 0.00138853
+        }
+      },
+      "judge_error": null,
+      "prompt_tokens": 2513,
+      "completion_tokens": 63,
+      "reasoning_tokens": 0,
+      "llm_latency_seconds": 5.041763082997932,
+      "cost_usd": null
+    },
+    {
+      "id": "q14",
+      "category": "synthesis",
+      "outcome": "answered",
+      "abstain_reason": null,
+      "top_score": 0.7944968938827515,
+      "answer": "The organelles that have their own DNA and ribosomes are mitochondria and chloroplasts. The chapter explains that both mitochondria and chloroplasts contain their own DNA and ribosomes, which are distinct from the DNA and ribosomes found in the cell's nucleus and cytoplasm [4]. This characteristic is significant as it suggests an evolutionary origin through endosymbiosis, where these organelles were once free-living prokaryotic cells that were engulfed by a larger cell [4].",
+      "general_knowledge": false,
+      "citation_count": 1,
+      "invalid_citations": [],
+      "citation_coverage": 0.6666666666666666,
+      "faithfulness": {
+        "sentences": [
+          "The organelles that have their own DNA and ribosomes are mitochondria and chloroplasts.",
+          "The chapter explains that both mitochondria and chloroplasts contain their own DNA and ribosomes, which are distinct from the DNA and ribosomes found in the cell's nucleus and cytoplasm [4].",
+          "This characteristic is significant as it suggests an evolutionary origin through endosymbiosis, where these organelles were once free-living prokaryotic cells that were engulfed by a larger cell [4]."
+        ],
+        "verdicts": [
+          {
+            "sentence": 1,
+            "reason": "Source 4 states mitochondria and chloroplasts have their own DNA and ribosomes.",
+            "supported": true,
+            "citation_correct": null
+          },
+          {
+            "sentence": 2,
+            "reason": "Source 4 states mitochondria and chloroplasts have their own DNA and ribosomes, implying they are separate from nuclear DNA and cytoplasmic ribosomes.",
+            "supported": true,
+            "citation_correct": true
+          },
+          {
+            "sentence": 3,
+            "reason": "No source mentions endosymbiotic origin; source 4 does not discuss this.",
+            "supported": false,
+            "citation_correct": false
+          }
+        ],
+        "faithfulness": 0.6666666666666666,
+        "citation_precision": 0.5,
+        "judge": {
+          "text": "{\n  \"verdicts\": [\n    {\n      \"sentence\": 1,\n      \"reason\": \"Source 4 states mitochondria and chloroplasts have their own DNA and ribosomes.\",\n      \"supported\": true,\n      \"citation_correct\": null\n    },\n    {\n      \"sentence\": 2,\n      \"reason\": \"Source 4 states mitochondria and chloroplasts have their own DNA and ribosomes, implying they are separate from nuclear DNA and cytoplasmic ribosomes.\",\n      \"supported\": true,\n      \"citation_correct\": true\n    },\n    {\n      \"sentence\": 3,\n      \"reason\": \"No source mentions endosymbiotic origin; source 4 does not discuss this.\",\n      \"supported\": false,\n      \"citation_correct\": false\n    }\n  ]\n}",
+          "model": "groq/openai/gpt-oss-120b",
+          "prompt_tokens": 2742,
+          "cached_prompt_tokens": null,
+          "completion_tokens": 966,
+          "reasoning_tokens": 787,
+          "finish_reason": "stop",
+          "latency_seconds": 2.9568655420007417,
+          "first_token_seconds": null,
+          "cost_usd": 0.00159072
+        }
+      },
+      "judge_error": null,
+      "prompt_tokens": 2497,
+      "completion_tokens": 104,
+      "reasoning_tokens": 0,
+      "llm_latency_seconds": 7.666001916000823,
+      "cost_usd": null
+    },
+    {
+      "id": "q15",
+      "category": "synthesis",
+      "outcome": "answered",
+      "abstain_reason": null,
+      "top_score": 0.8112740516662598,
+      "answer": "Microtubules are the structural components of flagella, cilia, and centrioles [1].",
+      "general_knowledge": false,
+      "citation_count": 1,
+      "invalid_citations": [],
+      "citation_coverage": 1.0,
+      "faithfulness": {
+        "sentences": [
+          "Microtubules are the structural components of flagella, cilia, and centrioles [1]."
+        ],
+        "verdicts": [
+          {
+            "sentence": 1,
+            "reason": "Source 1 states microtubules are structural elements of flagella, cilia, and centrioles",
+            "supported": true,
+            "citation_correct": true
+          }
+        ],
+        "faithfulness": 1.0,
+        "citation_precision": 1.0,
+        "judge": {
+          "text": "{\"verdicts\":[{\"sentence\":1,\"reason\":\"Source 1 states microtubules are structural elements of flagella, cilia, and centrioles\",\"supported\":true,\"citation_correct\":true}]}",
+          "model": "groq/openai/gpt-oss-120b",
+          "prompt_tokens": 2741,
+          "cached_prompt_tokens": 512,
+          "completion_tokens": 243,
+          "reasoning_tokens": 185,
+          "finish_reason": "stop",
+          "latency_seconds": 1.2643389580007351,
+          "first_token_seconds": null,
+          "cost_usd": 0.00099258
+        }
+      },
+      "judge_error": null,
+      "prompt_tokens": 2577,
+      "completion_tokens": 23,
+      "reasoning_tokens": 0,
+      "llm_latency_seconds": 3.058957792000001,
+      "cost_usd": null
+    },
+    {
+      "id": "q16",
+      "category": "synthesis",
+      "outcome": "answered",
+      "abstain_reason": null,
+      "top_score": 0.7756306529045105,
+      "answer": "Pancreatic cells that produce digestive enzymes have many ribosomes and a significant amount of rough ER because these structures are essential for protein synthesis and modification. Ribosomes are responsible for synthesizing proteins, and since pancreatic cells create large amounts of digestive enzymes, they require numerous ribosomes [3]. The rough ER, which is studded with ribosomes, is involved in the synthesis and modification of proteins, including digestive enzymes, which are then transported out of the cell [1]. This abundance of ribosomes and rough ER reflects the \"form follows function\" principle, where the structure of a cell is adapted to its specific functions [3].",
+      "general_knowledge": false,
+      "citation_count": 2,
+      "invalid_citations": [],
+      "citation_coverage": 0.75,
+      "faithfulness": {
+        "sentences": [
+          "Pancreatic cells that produce digestive enzymes have many ribosomes and a significant amount of rough ER because these structures are essential for protein synthesis and modification.",
+          "Ribosomes are responsible for synthesizing proteins, and since pancreatic cells create large amounts of digestive enzymes, they require numerous ribosomes [3].",
+          "The rough ER, which is studded with ribosomes, is involved in the synthesis and modification of proteins, including digestive enzymes, which are then transported out of the cell [1].",
+          "This abundance of ribosomes and rough ER reflects the \"form follows function\" principle, where the structure of a cell is adapted to its specific functions [3]."
+        ],
+        "verdicts": [
+          {
+            "sentence": 1,
+            "reason": "Source does not state that pancreatic cells have a large amount of rough ER; only liver cells are given as example",
+            "supported": false,
+            "citation_correct": null
+          },
+          {
+            "sentence": 2,
+            "reason": "All claims are directly stated in source [3]",
+            "supported": true,
+            "citation_correct": true
+          },
+          {
+            "sentence": 3,
+            "reason": "Source [1] supports rough ER being studded and its role in protein synthesis/modification, but does not specifically mention digestive enzymes",
+            "supported": false,
+            "citation_correct": true
+          },
+          {
+            "sentence": 4,
+            "reason": "Source [3] supports the form‑follows‑function idea and ribosome abundance, but does not provide evidence for abundant rough ER in pancreatic cells",
+            "supported": false,
+            "citation_correct": true
+          }
+        ],
+        "faithfulness": 0.25,
+        "citation_precision": 1.0,
+        "judge": {
+          "text": "{\"verdicts\":[{\"sentence\":1,\"reason\":\"Source does not state that pancreatic cells have a large amount of rough ER; only liver cells are given as example\",\"supported\":false,\"citation_correct\":null},{\"sentence\":2,\"reason\":\"All claims are directly stated in source [3]\",\"supported\":true,\"citation_correct\":true},{\"sentence\":3,\"reason\":\"Source [1] supports rough ER being studded and its role in protein synthesis/modification, but does not specifically mention digestive enzymes\",\"supported\":false,\"citation_correct\":true},{\"sentence\":4,\"reason\":\"Source [3] supports the form‑follows‑function idea and ribosome abundance, but does not provide evidence for abundant rough ER in pancreatic cells\",\"supported\":false,\"citation_correct\":true}]}",
+          "model": "groq/openai/gpt-oss-120b",
+          "prompt_tokens": 2775,
+          "cached_prompt_tokens": null,
+          "completion_tokens": 1863,
+          "reasoning_tokens": 1692,
+          "finish_reason": "stop",
+          "latency_seconds": 5.937159542001609,
+          "first_token_seconds": null,
+          "cost_usd": 0.0022384799999999997
+        }
+      },
+      "judge_error": null,
+      "prompt_tokens": 2495,
+      "completion_tokens": 128,
+      "reasoning_tokens": 0,
+      "llm_latency_seconds": 10.304060166999989,
+      "cost_usd": null
+    },
+    {
+      "id": "q17",
+      "category": "synthesis",
+      "outcome": "answered",
+      "abstain_reason": null,
+      "top_score": 0.6827199459075928,
+      "answer": "White blood cells reach and destroy bacteria through a process called phagocytosis. They move toward the infection site and engulf the bacteria, forming a vesicle that fuses with a lysosome. The lysosome's hydrolytic enzymes then destroy the pathogen [1].",
+      "general_knowledge": false,
+      "citation_count": 1,
+      "invalid_citations": [],
+      "citation_coverage": 0.3333333333333333,
+      "faithfulness": {
+        "sentences": [
+          "White blood cells reach and destroy bacteria through a process called phagocytosis.",
+          "They move toward the infection site and engulf the bacteria, forming a vesicle that fuses with a lysosome.",
+          "The lysosome's hydrolytic enzymes then destroy the pathogen [1]."
+        ],
+        "verdicts": [
+          {
+            "sentence": 1,
+            "reason": "Supported by source 1 (macrophage white blood cells perform phagocytosis)",
+            "supported": true,
+            "citation_correct": null
+          },
+          {
+            "sentence": 2,
+            "reason": "Supported by source 2 (movement to infection site) and source 1 (vesicle fuses with lysosome)",
+            "supported": true,
+            "citation_correct": null
+          },
+          {
+            "sentence": 3,
+            "reason": "Supported by source 1 (lysosomal enzymes destroy pathogen)",
+            "supported": true,
+            "citation_correct": true
+          }
+        ],
+        "faithfulness": 1.0,
+        "citation_precision": 1.0,
+        "judge": {
+          "text": "{\"verdicts\":[{\"sentence\":1,\"reason\":\"Supported by source 1 (macrophage white blood cells perform phagocytosis)\",\"supported\":true,\"citation_correct\":null},{\"sentence\":2,\"reason\":\"Supported by source 2 (movement to infection site) and source 1 (vesicle fuses with lysosome)\",\"supported\":true,\"citation_correct\":null},{\"sentence\":3,\"reason\":\"Supported by source 1 (lysosomal enzymes destroy pathogen)\",\"supported\":true,\"citation_correct\":true}]}",
+          "model": "groq/openai/gpt-oss-120b",
+          "prompt_tokens": 2678,
+          "cached_prompt_tokens": null,
+          "completion_tokens": 710,
+          "reasoning_tokens": 587,
+          "finish_reason": "stop",
+          "latency_seconds": 2.2951559579996683,
+          "first_token_seconds": null,
+          "cost_usd": 0.00138784
+        }
+      },
+      "judge_error": null,
+      "prompt_tokens": 2464,
+      "completion_tokens": 57,
+      "reasoning_tokens": 0,
+      "llm_latency_seconds": 5.098454374998255,
+      "cost_usd": null
+    },
+    {
+      "id": "q18",
+      "category": "comparison",
+      "outcome": "answered",
+      "abstain_reason": null,
+      "top_score": 0.7772230505943298,
+      "answer": "Light microscopes and electron microscopes differ primarily in the type of illumination they use and their resulting capabilities. Light microscopes use visible light and lenses to magnify specimens, allowing for the observation of living cells and providing lower magnification (up to approximately 400 times) with a resolution of about 200 nanometers [1]. In contrast, electron microscopes use a beam of electrons instead of light, enabling much higher magnification (up to 100,000 times) and superior resolving power (down to 50 picometers) [2]. However, electron microscopes require specimens to be prepared in a vacuum and typically kill the specimen during preparation, making them unsuitable for observing living cells [2].",
+      "general_knowledge": false,
+      "citation_count": 2,
+      "invalid_citations": [],
+      "citation_coverage": 0.75,
+      "faithfulness": {
+        "sentences": [
+          "Light microscopes and electron microscopes differ primarily in the type of illumination they use and their resulting capabilities.",
+          "Light microscopes use visible light and lenses to magnify specimens, allowing for the observation of living cells and providing lower magnification (up to approximately 400 times) with a resolution of about 200 nanometers [1].",
+          "In contrast, electron microscopes use a beam of electrons instead of light, enabling much higher magnification (up to 100,000 times) and superior resolving power (down to 50 picometers) [2].",
+          "However, electron microscopes require specimens to be prepared in a vacuum and typically kill the specimen during preparation, making them unsuitable for observing living cells [2]."
+        ],
+        "verdicts": [
+          {
+            "sentence": 1,
+            "reason": "Sources describe light microscopes using visible light and electron microscopes using electrons, showing they differ in illumination and capabilities.",
+            "supported": true,
+            "citation_correct": null
+          },
+          {
+            "sentence": 2,
+            "reason": "All claims (visible light, lenses, living cells, ~400× magnification, ~200 nm resolution) appear in the sources, though resolution is only in source [2]; citation only to [1] does not cover resolution.",
+            "supported": true,
+            "citation_correct": false
+          },
+          {
+            "sentence": 3,
+            "reason": "Source [2] states electron microscopes use electrons, reach ~100,000× magnification and 50 pm resolution.",
+            "supported": true,
+            "citation_correct": true
+          },
+          {
+            "sentence": 4,
+            "reason": "Source [2] notes specimens must be in vacuum and are killed, so live cells cannot be observed.",
+            "supported": true,
+            "citation_correct": true
+          }
+        ],
+        "faithfulness": 1.0,
+        "citation_precision": 0.6666666666666666,
+        "judge": {
+          "text": "{\"verdicts\":[{\"sentence\":1,\"reason\":\"Sources describe light microscopes using visible light and electron microscopes using electrons, showing they differ in illumination and capabilities.\",\"supported\":true,\"citation_correct\":null},{\"sentence\":2,\"reason\":\"All claims (visible light, lenses, living cells, ~400× magnification, ~200 nm resolution) appear in the sources, though resolution is only in source [2]; citation only to [1] does not cover resolution.\",\"supported\":true,\"citation_correct\":false},{\"sentence\":3,\"reason\":\"Source [2] states electron microscopes use electrons, reach ~100,000× magnification and 50 pm resolution.\",\"supported\":true,\"citation_correct\":true},{\"sentence\":4,\"reason\":\"Source [2] notes specimens must be in vacuum and are killed, so live cells cannot be observed.\",\"supported\":true,\"citation_correct\":true}]}",
+          "model": "groq/openai/gpt-oss-120b",
+          "prompt_tokens": 2883,
+          "cached_prompt_tokens": 512,
+          "completion_tokens": 1732,
+          "reasoning_tokens": 1530,
+          "finish_reason": "stop",
+          "latency_seconds": 4.261042041001929,
+          "first_token_seconds": null,
+          "cost_usd": 0.00209663
+        }
+      },
+      "judge_error": null,
+      "prompt_tokens": 2574,
+      "completion_tokens": 152,
+      "reasoning_tokens": 0,
+      "llm_latency_seconds": 11.339313000000402,
+      "cost_usd": null
+    },
+    {
+      "id": "q19",
+      "category": "comparison",
+      "outcome": "answered",
+      "abstain_reason": null,
+      "top_score": 0.6490767002105713,
+      "answer": "The rough endoplasmic reticulum (RER) is studded with ribosomes on its cytoplasmic surface, giving it a rough appearance under an electron microscope, while the smooth endoplasmic reticulum (SER) has few or no ribosomes on its surface [1]. The RER is involved in protein modification and phospholipid synthesis, whereas the SER is responsible for synthesizing carbohydrates, lipids, and steroid hormones, detoxifying chemicals, and storing calcium ions [1].",
+      "general_knowledge": false,
+      "citation_count": 1,
+      "invalid_citations": [],
+      "citation_coverage": 1.0,
+      "faithfulness": {
+        "sentences": [
+          "The rough endoplasmic reticulum (RER) is studded with ribosomes on its cytoplasmic surface, giving it a rough appearance under an electron microscope, while the smooth endoplasmic reticulum (SER) has few or no ribosomes on its surface [1].",
+          "The RER is involved in protein modification and phospholipid synthesis, whereas the SER is responsible for synthesizing carbohydrates, lipids, and steroid hormones, detoxifying chemicals, and storing calcium ions [1]."
+        ],
+        "verdicts": [
+          {
+            "sentence": 1,
+            "reason": "Source [1] describes ribosome‑studded RER giving a rough EM appearance and SER having few or no ribosomes",
+            "supported": true,
+            "citation_correct": true
+          },
+          {
+            "sentence": 2,
+            "reason": "Source [1] states RER modifies proteins and makes phospholipids, and SER synthesizes carbs, lipids, steroids, detoxifies chemicals, and stores Ca2+",
+            "supported": true,
+            "citation_correct": true
+          }
+        ],
+        "faithfulness": 1.0,
+        "citation_precision": 1.0,
+        "judge": {
+          "text": "{\"verdicts\":[{\"sentence\":1,\"reason\":\"Source [1] describes ribosome‑studded RER giving a rough EM appearance and SER having few or no ribosomes\",\"supported\":true,\"citation_correct\":true},{\"sentence\":2,\"reason\":\"Source [1] states RER modifies proteins and makes phospholipids, and SER synthesizes carbs, lipids, steroids, detoxifies chemicals, and stores Ca2+\",\"supported\":true,\"citation_correct\":true}]}",
+          "model": "groq/openai/gpt-oss-120b",
+          "prompt_tokens": 2729,
+          "cached_prompt_tokens": null,
+          "completion_tokens": 564,
+          "reasoning_tokens": 449,
+          "finish_reason": "stop",
+          "latency_seconds": 1.9299180419984623,
+          "first_token_seconds": null,
+          "cost_usd": 0.00130101
+        }
+      },
+      "judge_error": null,
+      "prompt_tokens": 2488,
+      "completion_tokens": 106,
+      "reasoning_tokens": 0,
+      "llm_latency_seconds": 8.417476832997636,
+      "cost_usd": null
+    },
+    {
+      "id": "q20",
+      "category": "comparison",
+      "outcome": "answered",
+      "abstain_reason": null,
+      "top_score": 0.7411286234855652,
+      "answer": "Cilia and flagella differ primarily in their length and number. Cilia are typically shorter and more numerous, extending along the entire surface of the plasma membrane, while flagella are longer and fewer in number, extending from the plasma membrane and enabling whole-cell movement [1]. Both, however, share a similar structural arrangement of microtubules called the \"9 + 2 array\" [1].",
+      "general_knowledge": false,
+      "citation_count": 1,
+      "invalid_citations": [],
+      "citation_coverage": 0.6666666666666666,
+      "faithfulness": {
+        "sentences": [
+          "Cilia and flagella differ primarily in their length and number.",
+          "Cilia are typically shorter and more numerous, extending along the entire surface of the plasma membrane, while flagella are longer and fewer in number, extending from the plasma membrane and enabling whole-cell movement [1].",
+          "Both, however, share a similar structural arrangement of microtubules called the \"9 + 2 array\" [1]."
+        ],
+        "verdicts": [
+          {
+            "sentence": 1,
+            "reason": "Source [1] notes differences in length and number between cilia and flagella.",
+            "supported": true,
+            "citation_correct": null
+          },
+          {
+            "sentence": 2,
+            "reason": "Details about length, number, and extension are in source [3], not in the cited source [1].",
+            "supported": true,
+            "citation_correct": false
+          },
+          {
+            "sentence": 3,
+            "reason": "Source [1] states that both have a 9 + 2 microtubule arrangement.",
+            "supported": true,
+            "citation_correct": true
+          }
+        ],
+        "faithfulness": 1.0,
+        "citation_precision": 0.5,
+        "judge": {
+          "text": "{\"verdicts\":[{\"sentence\":1,\"reason\":\"Source [1] notes differences in length and number between cilia and flagella.\",\"supported\":true,\"citation_correct\":null},{\"sentence\":2,\"reason\":\"Details about length, number, and extension are in source [3], not in the cited source [1].\",\"supported\":true,\"citation_correct\":false},{\"sentence\":3,\"reason\":\"Source [1] states that both have a 9 + 2 microtubule arrangement.\",\"supported\":true,\"citation_correct\":true}]}",
+          "model": "groq/openai/gpt-oss-120b",
+          "prompt_tokens": 2830,
+          "cached_prompt_tokens": 512,
+          "completion_tokens": 1050,
+          "reasoning_tokens": 923,
+          "finish_reason": "stop",
+          "latency_seconds": 3.565264707998722,
+          "first_token_seconds": null,
+          "cost_usd": 0.00159492
+        }
+      },
+      "judge_error": null,
+      "prompt_tokens": 2574,
+      "completion_tokens": 82,
+      "reasoning_tokens": 0,
+      "llm_latency_seconds": 6.953874082999391,
+      "cost_usd": null
+    },
+    {
+      "id": "q21",
+      "category": "comparison",
+      "outcome": "answered",
+      "abstain_reason": null,
+      "top_score": 0.8798860907554626,
+      "answer": "Gap junctions in animal cells and plasmodesmata in plant cells are similar in that they both serve as channels between adjacent cells, allowing for the transport of ions, nutrients, and other substances, which enables cells to communicate [3]. However, their structures differ [3].",
+      "general_knowledge": false,
+      "citation_count": 1,
+      "invalid_citations": [],
+      "citation_coverage": 1.0,
+      "faithfulness": {
+        "sentences": [
+          "Gap junctions in animal cells and plasmodesmata in plant cells are similar in that they both serve as channels between adjacent cells, allowing for the transport of ions, nutrients, and other substances, which enables cells to communicate [3].",
+          "However, their structures differ [3]."
+        ],
+        "verdicts": [
+          {
+            "sentence": 1,
+            "reason": "Source 3 states that gap junctions and plasmodesmata are channels between adjacent cells that transport ions, nutrients and other substances, enabling cell communication",
+            "supported": true,
+            "citation_correct": true
+          },
+          {
+            "sentence": 2,
+            "reason": "Source 3 explicitly notes that the structures of gap junctions and plasmodesmata differ",
+            "supported": true,
+            "citation_correct": true
+          }
+        ],
+        "faithfulness": 1.0,
+        "citation_precision": 1.0,
+        "judge": {
+          "text": "{\"verdicts\":[{\"sentence\":1,\"reason\":\"Source 3 states that gap junctions and plasmodesmata are channels between adjacent cells that transport ions, nutrients and other substances, enabling cell communication\",\"supported\":true,\"citation_correct\":true},{\"sentence\":2,\"reason\":\"Source 3 explicitly notes that the structures of gap junctions and plasmodesmata differ\",\"supported\":true,\"citation_correct\":true}]}",
+          "model": "groq/openai/gpt-oss-120b",
+          "prompt_tokens": 2816,
+          "cached_prompt_tokens": 512,
+          "completion_tokens": 558,
+          "reasoning_tokens": 461,
+          "finish_reason": "stop",
+          "latency_seconds": 1.839196916000219,
+          "first_token_seconds": null,
+          "cost_usd": 0.00124098
+        }
+      },
+      "judge_error": null,
+      "prompt_tokens": 2637,
+      "completion_tokens": 58,
+      "reasoning_tokens": 0,
+      "llm_latency_seconds": 5.029093499997543,
+      "cost_usd": null
+    },
+    {
+      "id": "q22",
+      "category": "comparison",
+      "outcome": "answered",
+      "abstain_reason": null,
+      "top_score": 0.8029806017875671,
+      "answer": "According to the chapter's summary table, the structures found in animal cells but not in most plant cells are centrosomes and lysosomes [4].",
+      "general_knowledge": false,
+      "citation_count": 1,
+      "invalid_citations": [],
+      "citation_coverage": 1.0,
+      "faithfulness": {
+        "sentences": [
+          "According to the chapter's summary table, the structures found in animal cells but not in most plant cells are centrosomes and lysosomes [4]."
+        ],
+        "verdicts": [
+          {
+            "sentence": 1,
+            "reason": "Table 4.1 shows centrosomes present in animal cells and absent in plant cells, and lysosomes present in animal cells and only in some plant cells, matching the claim that they are not in most plant cells.",
+            "supported": true,
+            "citation_correct": true
+          }
+        ],
+        "faithfulness": 1.0,
+        "citation_precision": 1.0,
+        "judge": {
+          "text": "{\"verdicts\":[{\"sentence\":1,\"reason\":\"Table 4.1 shows centrosomes present in animal cells and absent in plant cells, and lysosomes present in animal cells and only in some plant cells, matching the claim that they are not in most plant cells.\",\"supported\":true,\"citation_correct\":true}]}",
+          "model": "groq/openai/gpt-oss-120b",
+          "prompt_tokens": 2733,
+          "cached_prompt_tokens": 512,
+          "completion_tokens": 579,
+          "reasoning_tokens": 499,
+          "finish_reason": "stop",
+          "latency_seconds": 1.9592545409977902,
+          "first_token_seconds": null,
+          "cost_usd": 0.0012285
+        }
+      },
+      "judge_error": null,
+      "prompt_tokens": 2573,
+      "completion_tokens": 31,
+      "reasoning_tokens": 0,
+      "llm_latency_seconds": 3.2277631659999315,
+      "cost_usd": null
+    },
+    {
+      "id": "q23",
+      "category": "procedural",
+      "outcome": "answered",
+      "abstain_reason": null,
+      "top_score": 0.7322384715080261,
+      "answer": "The path of a secreted protein begins with its synthesis on ribosomes, which can be free in the cytoplasm or attached to the rough endoplasmic reticulum (RER) [2]. The newly synthesized protein is then transferred into the RER's lumen, where it undergoes structural modifications such as folding and the addition of side chains [1]. From the RER, the modified protein is packaged into transport vesicles that bud from the RER’s membrane [1]. These vesicles carry the protein to the Golgi apparatus, where it undergoes further sorting, packaging, and tagging [5]. Finally, the modified and tagged protein is packaged into secretory vesicles that bud from the Golgi's trans face and are transported to the plasma membrane, where they fuse with the membrane to release the protein outside the cell [5].",
+      "general_knowledge": false,
+      "citation_count": 3,
+      "invalid_citations": [],
+      "citation_coverage": 1.0,
+      "faithfulness": {
+        "sentences": [
+          "The path of a secreted protein begins with its synthesis on ribosomes, which can be free in the cytoplasm or attached to the rough endoplasmic reticulum (RER) [2].",
+          "The newly synthesized protein is then transferred into the RER's lumen, where it undergoes structural modifications such as folding and the addition of side chains [1].",
+          "From the RER, the modified protein is packaged into transport vesicles that bud from the RER’s membrane [1].",
+          "These vesicles carry the protein to the Golgi apparatus, where it undergoes further sorting, packaging, and tagging [5].",
+          "Finally, the modified and tagged protein is packaged into secretory vesicles that bud from the Golgi's trans face and are transported to the plasma membrane, where they fuse with the membrane to release the protein outside the cell [5]."
+        ],
+        "verdicts": [
+          {
+            "sentence": 1,
+            "reason": "Source [2] describes ribosomes as sites of protein synthesis and notes they can be free in cytoplasm or attached to the RER.",
+            "supported": true,
+            "citation_correct": true
+          },
+          {
+            "sentence": 2,
+            "reason": "Source [1] says newly synthesized proteins enter the RER lumen and undergo folding and side‑chain addition.",
+            "supported": true,
+            "citation_correct": true
+          },
+          {
+            "sentence": 3,
+            "reason": "Source [1] explains that modified proteins leave the RER via transport vesicles that bud from its membrane.",
+            "supported": true,
+            "citation_correct": true
+          },
+          {
+            "sentence": 4,
+            "reason": "Source [5] details that ER‑derived vesicles deliver proteins to the Golgi where they are sorted, packaged, and tagged.",
+            "supported": true,
+            "citation_correct": true
+          },
+          {
+            "sentence": 5,
+            "reason": "Source [5] states that tagged proteins are packaged into secretory vesicles budding from the Golgi trans face and fuse with the plasma membrane to release their contents.",
+            "supported": true,
+            "citation_correct": true
+          }
+        ],
+        "faithfulness": 1.0,
+        "citation_precision": 1.0,
+        "judge": {
+          "text": "{\n  \"verdicts\": [\n    {\n      \"sentence\": 1,\n      \"reason\": \"Source [2] describes ribosomes as sites of protein synthesis and notes they can be free in cytoplasm or attached to the RER.\",\n      \"supported\": true,\n      \"citation_correct\": true\n    },\n    {\n      \"sentence\": 2,\n      \"reason\": \"Source [1] says newly synthesized proteins enter the RER lumen and undergo folding and side‑chain addition.\",\n      \"supported\": true,\n      \"citation_correct\": true\n    },\n    {\n      \"sentence\": 3,\n      \"reason\": \"Source [1] explains that modified proteins leave the RER via transport vesicles that bud from its membrane.\",\n      \"supported\": true,\n      \"citation_correct\": true\n    },\n    {\n      \"sentence\": 4,\n      \"reason\": \"Source [5] details that ER‑derived vesicles deliver proteins to the Golgi where they are sorted, packaged, and tagged.\",\n      \"supported\": true,\n      \"citation_correct\": true\n    },\n    {\n      \"sentence\": 5,\n      \"reason\": \"Source [5] states that tagged proteins are packaged into secretory vesicles budding from the Golgi trans face and fuse with the plasma membrane to release their contents.\",\n      \"supported\": true,\n      \"citation_correct\": true\n    }\n  ]\n}",
+          "model": "groq/openai/gpt-oss-120b",
+          "prompt_tokens": 2821,
+          "cached_prompt_tokens": null,
+          "completion_tokens": 1232,
+          "reasoning_tokens": 932,
+          "finish_reason": "stop",
+          "latency_seconds": 6.6320366250001825,
+          "first_token_seconds": null,
+          "cost_usd": 0.00180565
+        }
+      },
+      "judge_error": null,
+      "prompt_tokens": 2480,
+      "completion_tokens": 175,
+      "reasoning_tokens": 0,
+      "llm_latency_seconds": 12.510486708000826,
+      "cost_usd": null
+    },
+    {
+      "id": "q24",
+      "category": "procedural",
+      "outcome": "answered",
+      "abstain_reason": null,
+      "top_score": 0.675373911857605,
+      "answer": "When a macrophage destroys a pathogen, the process occurs in several steps. First, the macrophage's plasma membrane invaginates and engulfs the pathogen, forming a vesicle [1]. This vesicle then fuses with a lysosome, and the lysosome's hydrolytic enzymes destroy the pathogen [1].",
+      "general_knowledge": false,
+      "citation_count": 1,
+      "invalid_citations": [],
+      "citation_coverage": 0.6666666666666666,
+      "faithfulness": {
+        "sentences": [
+          "When a macrophage destroys a pathogen, the process occurs in several steps.",
+          "First, the macrophage's plasma membrane invaginates and engulfs the pathogen, forming a vesicle [1].",
+          "This vesicle then fuses with a lysosome, and the lysosome's hydrolytic enzymes destroy the pathogen [1]."
+        ],
+        "verdicts": [
+          {
+            "sentence": 1,
+            "reason": "Source [1] describes multiple steps (membrane invagination, vesicle formation, lysosome fusion, pathogen destruction), implying the process has several steps.",
+            "supported": true,
+            "citation_correct": null
+          },
+          {
+            "sentence": 2,
+            "reason": "Source [1] states that the macrophage plasma membrane invaginates and engulfs the pathogen, forming a vesicle.",
+            "supported": true,
+            "citation_correct": true
+          },
+          {
+            "sentence": 3,
+            "reason": "Source [1] states that the vesicle fuses with a lysosome and lysosomal enzymes destroy the pathogen.",
+            "supported": true,
+            "citation_correct": true
+          }
+        ],
+        "faithfulness": 1.0,
+        "citation_precision": 1.0,
+        "judge": {
+          "text": "{\"verdicts\":[{\"sentence\":1,\"reason\":\"Source [1] describes multiple steps (membrane invagination, vesicle formation, lysosome fusion, pathogen destruction), implying the process has several steps.\",\"supported\":true,\"citation_correct\":null},{\"sentence\":2,\"reason\":\"Source [1] states that the macrophage plasma membrane invaginates and engulfs the pathogen, forming a vesicle.\",\"supported\":true,\"citation_correct\":true},{\"sentence\":3,\"reason\":\"Source [1] states that the vesicle fuses with a lysosome and lysosomal enzymes destroy the pathogen.\",\"supported\":true,\"citation_correct\":true}]}",
+          "model": "groq/openai/gpt-oss-120b",
+          "prompt_tokens": 2713,
+          "cached_prompt_tokens": 512,
+          "completion_tokens": 795,
+          "reasoning_tokens": 649,
+          "finish_reason": "stop",
+          "latency_seconds": 2.612272334001318,
+          "first_token_seconds": null,
+          "cost_usd": 0.0013752600000000001
+        }
+      },
+      "judge_error": null,
+      "prompt_tokens": 2511,
+      "completion_tokens": 73,
+      "reasoning_tokens": 0,
+      "llm_latency_seconds": 5.905646667000838,
+      "cost_usd": null
+    },
+    {
+      "id": "q25",
+      "category": "unanswerable",
+      "outcome": "correct_abstention",
+      "abstain_reason": "not_in_sources",
+      "top_score": 0.7072408199310303,
+      "answer": "I couldn't find this in your course materials.\n\nFrom general knowledge: Mitochondria trigger apoptosis by releasing cytochrome c into the cytosol, which activates caspases and initiates the apoptotic cascade. This process is regulated by the Bcl-2 family of proteins and involves the permeabilization of the mitochondrial outer membrane.",
+      "general_knowledge": true,
+      "citation_count": 0,
+      "invalid_citations": [],
+      "citation_coverage": null,
+      "faithfulness": null,
+      "judge_error": null,
+      "prompt_tokens": 2564,
+      "completion_tokens": 70,
+      "reasoning_tokens": 0,
+      "llm_latency_seconds": 5.832688875001622,
+      "cost_usd": null
+    },
+    {
+      "id": "q26",
+      "category": "unanswerable",
+      "outcome": "missed_abstention",
+      "abstain_reason": null,
+      "top_score": 0.7263801097869873,
+      "answer": "The sources provided do not specifically address what happens to chromosomes during meiosis. \n\nFrom general knowledge: During meiosis, chromosomes undergo two rounds of cell division, resulting in four haploid daughter cells. In the first division, homologous chromosomes pair up and exchange genetic material through a process called crossing over, then separate into different daughter cells. In the second division, the sister chromatids of each chromosome separate, ensuring that each resulting cell has half the number of chromosomes as the original cell.",
+      "general_knowledge": true,
+      "citation_count": 0,
+      "invalid_citations": [],
+      "citation_coverage": 0.0,
+      "faithfulness": {
+        "sentences": [
+          "The sources provided do not specifically address what happens to chromosomes during meiosis."
+        ],
+        "verdicts": [
+          {
+            "sentence": 1,
+            "reason": "No source mentions meiosis, so the claim that they do not address it is supported",
+            "supported": true,
+            "citation_correct": null
+          }
+        ],
+        "faithfulness": 1.0,
+        "citation_precision": null,
+        "judge": {
+          "text": "{\"verdicts\":[{\"sentence\":1,\"reason\":\"No source mentions meiosis, so the claim that they do not address it is supported\",\"supported\":true,\"citation_correct\":null}]}",
+          "model": "groq/openai/gpt-oss-120b",
+          "prompt_tokens": 2716,
+          "cached_prompt_tokens": 512,
+          "completion_tokens": 242,
+          "reasoning_tokens": 188,
+          "finish_reason": "stop",
+          "latency_seconds": 1.011214292000659,
+          "first_token_seconds": null,
+          "cost_usd": 0.0009836200000000002
+        }
+      },
+      "judge_error": null,
+      "prompt_tokens": 2555,
+      "completion_tokens": 100,
+      "reasoning_tokens": 0,
+      "llm_latency_seconds": 7.116935417001514,
+      "cost_usd": null
+    },
+    {
+      "id": "q27",
+      "category": "unanswerable",
+      "outcome": "correct_abstention",
+      "abstain_reason": "low_relevance",
+      "top_score": 0.43727463483810425,
+      "answer": "I couldn't find this in your course materials.  \nFrom general knowledge: France won the 2018 FIFA World Cup, defeating Croatia 4-2 in the final held in Russia.",
+      "general_knowledge": true,
+      "citation_count": 0,
+      "invalid_citations": [],
+      "citation_coverage": null,
+      "faithfulness": null,
+      "judge_error": null,
+      "prompt_tokens": 322,
+      "completion_tokens": 41,
+      "reasoning_tokens": 0,
+      "llm_latency_seconds": 3.801951207999082,
+      "cost_usd": null
+    }
+  ]
+}

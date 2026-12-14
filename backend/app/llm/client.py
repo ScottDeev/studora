@@ -19,6 +19,24 @@ PROVIDER_KEYS = {  # model prefix -> Settings field holding its API key
     "hosted_vllm": "inference_api_key",    # our own vLLM server on Modal
 }
 JSON_REJECTED = "json_validate_failed"   # Groq's error code when a reply didn't match the enforced schema
+JSON_REJECTED_MESSAGE = "Failed to validate JSON"
+
+
+def json_rejected(error: BaseException) -> bool:
+    """Whether the provider refused a reply for not matching the enforced JSON schema.
+
+    LiteLLM's mapped error may carry only Groq's message, with the error code on the original error underneath,
+    so the whole chain of causes is checked for either.
+    """
+    seen: set[int] = set()
+    current: BaseException | None = error
+    while current is not None and id(current) not in seen:
+        seen.add(id(current))
+        text = str(current)
+        if JSON_REJECTED in text or JSON_REJECTED_MESSAGE in text:
+            return True
+        current = current.__cause__ or current.__context__
+    return False
 
 Message = dict[str, str]
 

@@ -4,7 +4,7 @@ from pydantic import BaseModel, Field, ValidationError
 
 from app.core.config import get_settings
 from app.evaluation.generation_metrics import answer_sentences
-from app.llm.client import JSON_REJECTED, LLMClient, LLMResponse, Message
+from app.llm.client import LLMClient, LLMResponse, Message, json_rejected
 from app.rag.citations import CITATION
 from app.rag.prompts import format_sources
 from app.rag.vector_store import SearchResult
@@ -104,11 +104,11 @@ def judge_faithfulness(answer_text: str, sources: list[SearchResult], llm: LLMCl
         try:
             response = llm.complete(messages, response_format=JudgeVerdicts)
         except litellm.BadRequestError as error:
-            if JSON_REJECTED not in str(error):
+            if not json_rejected(error):
                 raise
             problem = "the provider rejected the reply as invalid JSON (often a reply cut off by the token limit)"
             continue
-        
+
         try:
             verdicts = JudgeVerdicts.model_validate_json(response.text).verdicts
             return score_verdicts(sentences, verdicts).model_copy(update={"judge": response})
