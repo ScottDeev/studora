@@ -241,3 +241,23 @@ def test_questions_stop_at_the_daily_allowance_and_failed_ones_dont_count(monkey
     refused = client.post("/api/v1/chat/stream", headers=AUTH, json={"message": "And ribosomes?"})
     assert refused.status_code == 429                      # before any stream starts
     assert "today's questions" in refused.json()["detail"]
+
+
+def test_a_rate_limited_question_is_refused_before_it_uses_the_daily_allowance(monkeypatch):
+    monkeypatch.setenv("MODEL_REQUESTS_PER_MINUTE", "1")
+    get_settings.cache_clear()
+    client = client_with(FakeSearch([SOURCE]), FakeLLM("Mitochondria make ATP [1]."))
+    read_events(client.post("/api/v1/chat/stream", headers=AUTH, json={"message": "What makes ATP?"}))
+
+    refused = client.post("/api/v1/chat/stream", headers=AUTH, json={"message": "And ribosomes?"})
+
+    assert refused.status_code == 429 and refused.json()["detail"].startswith("Too many requests")
+    assert client.get("/api/v1/me/usage", headers=AUTH).json()["allowances"]["chat"]["used"] == 1
+
+
+def test_the_stream_keeps_its_own_cache_header_and_gets_the_security_headers():
+    client = client_with(FakeSearch([SOURCE]), FakeLLM("Mitochondria make ATP [1]."))
+    response = client.post("/api/v1/chat/stream", headers=AUTH, json={"message": "What makes ATP?"})
+    read_events(response)
+    assert response.headers["x-content-type-options"] == "nosniff"
+    assert response.headers.get_list("cache-control") == [response.headers["cache-control"]]   # never doubled

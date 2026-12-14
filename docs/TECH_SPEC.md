@@ -538,6 +538,17 @@ All under `/api/v1`. All need a token, except `/health`.
 
 **Conventions:** camelCase JSON; unknown request fields are a 422; other users' resources are a 404. The interactive docs at `/docs` are turned off in production.
 
+**Rate limits** (`app/core/rate_limit.py`), on top of the daily allowances:
+- every signed-in request: 120 a minute per user (`REQUESTS_PER_MINUTE`);
+- chat and the study tools: 10 a minute per user (`MODEL_REQUESTS_PER_MINUTE`).
+
+They answer 429 with `Retry-After`. Counts are kept in the process's memory, which suits the single instance Studora runs on; more instances would need a shared store such as Redis.
+
+**Known limits, for deployment:**
+- **Revoked or disabled accounts** keep access until their current ID token expires (at most an hour). Checking revocation would cost a call to Firebase on every request.
+- **Request body size** is capped by the reverse proxy, not the app. Uploads are capped by the app at 20 MB.
+- **Per-IP limits** for unauthenticated traffic belong in the reverse proxy.
+
 ## 17. Environment Variables
 
 See [backend/.env.example](../backend/.env.example) and [frontend/.env.example](../frontend/.env.example) for the full annotated lists.
@@ -599,7 +610,8 @@ Extraction, cleaning, chunking, metadata, retrieval filters, prompts, citations,
 | Invalid and missing tokens | ✅ |
 | Getting around the daily limits | ✅ Counted on the server, in a transaction, including simultaneous requests. |
 | Production refusing dev auth and memory storage | ✅ |
-| A full security pass and rate limiting | ⏳ Phase 9. |
+| Rate limiting | ✅ Per user, per minute: 120 requests, and 10 that call a model. A refused request never uses a daily allowance. |
+| Security headers | ✅ `Cache-Control: no-store`, `nosniff` and `no-referrer` on every response, streams included. |
 
 ### 18.4 Evaluation Runs ✅
 

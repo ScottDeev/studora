@@ -8,6 +8,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.sse import EventSourceResponse, ServerSentEvent
 from pydantic import StringConstraints
 
+from app.api.rate_limits import ModelRateLimited
 from app.api.allowances import Allowance, AllowanceDep
 from app.api.dependencies import ConversationRepositoryDep, CourseRepositoryDep, DocumentSearchDep, LLMDep
 from app.api.schemas import ApiModel, RequestModel, ResourceId, Source
@@ -131,7 +132,7 @@ def final_events(answer: Answer, conversation_id: str) -> list[ServerSentEvent]:
     return [ServerSentEvent(event="sources", data=Sources(sources=sources)), ServerSentEvent(event="done", data=done)]
 
 
-@router.post("/chat/stream", response_class=EventSourceResponse)
+@router.post("/chat/stream", response_class=EventSourceResponse, dependencies=[ModelRateLimited])
 async def chat_stream(
     request: ChatRequest,
     user: CurrentUserDep,

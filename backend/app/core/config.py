@@ -37,6 +37,8 @@ class Settings(BaseSettings):
     premium_daily_questions: int = 300
     premium_daily_study_sets: int = 100
     premium_daily_uploads: int = 50
+    requests_per_minute: int = 120          # per user, any signed-in API request
+    model_requests_per_minute: int = 10     # per user, requests that call a model: chat and study tools
     resume_unfinished_documents: bool = True   # at startup, process again uploads a restart cut off
     feedback_after_conversations: int = 3   # ask for feedback after this many chats (PRD §8), once per user
     llm_input_price_per_million: float | None = None    # USD per million prompt tokens, from the provider's pricing page

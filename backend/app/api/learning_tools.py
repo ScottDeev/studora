@@ -9,6 +9,7 @@ import litellm
 from fastapi import APIRouter, HTTPException, Query, status
 from pydantic import Field, StringConstraints
 
+from app.api.rate_limits import ModelRateLimited
 from app.api.allowances import AllowanceDep
 from app.api.dependencies import (
     CourseRepositoryDep,
@@ -159,7 +160,7 @@ def sources_out(citations: list[Citation]) -> list[Source]:
 # Plain defs, not async: generation blocks (the model call, and its rate-limit back-off), so FastAPI runs
 # these in a worker thread and other requests carry on.
 
-@router.post("/quiz", response_model=QuizOut)
+@router.post("/quiz", response_model=QuizOut, dependencies=[ModelRateLimited])
 def create_quiz(
     request: QuizRequest,
     user: CurrentUserDep,
@@ -189,7 +190,7 @@ def create_quiz(
     )
 
 
-@router.post("/flashcards", response_model=DeckOut)
+@router.post("/flashcards", response_model=DeckOut, dependencies=[ModelRateLimited])
 def create_flashcards(
     request: FlashcardsRequest,
     user: CurrentUserDep,
@@ -232,7 +233,7 @@ def outline_out(outline: SavedOutline) -> OutlineOut:
     )
 
 
-@router.post("/outline", response_model=OutlineOut)
+@router.post("/outline", response_model=OutlineOut, dependencies=[ModelRateLimited])
 def create_outline(
     request: StudyRequest,
     user: CurrentUserDep,

@@ -386,7 +386,7 @@ Results are recorded, not judged by impression. ✅ Prompt changes were run too:
 | Protect API credentials | ✅ Server-side only, never committed. |
 | Validate uploads | ✅ |
 | Usage limits | ✅ Daily allowances. |
-| Per-minute rate limiting | ⏳ Phase 9. |
+| Per-minute rate limiting | ✅ Per user: 120 requests a minute, and 10 for requests that call a model. |
 | Prevent users from changing their own tier | ✅ |
 
 **Reliability**

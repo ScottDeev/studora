@@ -1,6 +1,7 @@
 import pytest
 
 from app.core.config import get_settings
+from app.api.rate_limits import get_model_limiter, get_request_limiter
 from app.repositories.feedback import get_feedback_repository
 from app.repositories.usage import get_usage_repository
 from app.repositories.usage_counters import get_usage_counter_repository
@@ -23,9 +24,11 @@ def fresh_settings(monkeypatch):
 
 @pytest.fixture(autouse=True)
 def fresh_usage():
-    """Each test starts with no usage, no usage records, nobody's tier set and no feedback: in-memory stores live as long as the app."""
-    for cached in (get_usage_counter_repository, get_usage_repository, get_user_repository, get_feedback_repository):
+    """Each test starts with no usage, no usage records, nobody's tier set, no feedback and no rate-limit history: in-memory stores live as long as the app."""
+    for cached in (get_usage_counter_repository, get_usage_repository, get_user_repository, get_feedback_repository,
+                   get_request_limiter, get_model_limiter):
         cached.cache_clear()
     yield
-    for cached in (get_usage_counter_repository, get_usage_repository, get_user_repository, get_feedback_repository):
+    for cached in (get_usage_counter_repository, get_usage_repository, get_user_repository, get_feedback_repository,
+                   get_request_limiter, get_model_limiter):
         cached.cache_clear()

@@ -28,3 +28,10 @@ def test_docs_are_hidden_in_production(monkeypatch):
     monkeypatch.setattr("app.main.check_settings", lambda settings: None)
     monkeypatch.setenv("ENVIRONMENT", "production")
     assert TestClient(create_app()).get("/docs").status_code == 404
+
+def test_every_response_says_not_to_cache_or_sniff_it():
+    client = TestClient(create_app())
+    for response in (client.get("/api/v1/health"), client.get("/api/v1/courses")):     # a 401 too
+        assert response.headers["cache-control"] == "no-store"
+        assert response.headers["x-content-type-options"] == "nosniff"
+        assert response.headers["referrer-policy"] == "no-referrer"
